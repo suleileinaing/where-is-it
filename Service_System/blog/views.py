@@ -1,6 +1,11 @@
-from rest_framework import viewsets
-from .models import Post
+from rest_framework import serializers, viewsets
+from .models import Post, PostObject
 from .serializers import PostSerializer
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError, NotAuthenticated
+from django.db.models import Q, Max
 from django.utils import timezone
 from django.shortcuts import render, get_object_or_404, redirect
 
@@ -18,26 +23,87 @@ from zoneinfo import ZoneInfo
 
 from django.db.models.functions import TruncDate
 from django.utils.dateparse import parse_date
+def visible_posts(user):
+    if user.is_authenticated:
+        return Post.objects.filter(Q(source_type='') | Q(author=user))
+    return Post.objects.filter(source_type='')
+
+
 class BlogImages(viewsets.ModelViewSet):
     queryset = Post.objects.all()
     serializer_class = PostSerializer
-    
-    permission_classes = [
-        IsAuthenticatedOrReadOnly,
-        IsAuthorOrReadOnly,
-    ]
+    permission_classes = [IsAuthenticatedOrReadOnly, IsAuthorOrReadOnly]
+
+    def get_queryset(self):
+        records = visible_posts(self.request.user)
+        object_class = self.request.query_params.get('object_class', '').strip().lower()
+        source_type = self.request.query_params.get('source_type', '').strip().lower()
+        if object_class or source_type:
+            if not self.request.user.is_authenticated:
+                raise NotAuthenticated()
+            records = records.filter(author=self.request.user).exclude(source_type='')
+        if object_class:
+            records = records.filter(sightings__object_class=object_class).annotate(
+                matched_seen_at=Max('sightings__last_seen_at'),
+            )
+        if source_type:
+            if source_type not in ('phone', 'cctv'):
+                raise ValidationError({'source_type': 'Choose phone or cctv.'})
+            records = records.filter(source_type=source_type)
+        ordering = '-matched_seen_at' if object_class else '-last_seen_at'
+        return records.prefetch_related('sightings').order_by(ordering, '-published_date', '-id')
 
     def perform_create(self, serializer):
-        serializer.save(
-            author=self.request.user,
-            published_date=timezone.now(),
-        )
+        with transaction.atomic():
+            get_user_model().objects.select_for_update().get(pk=self.request.user.pk)
+            record = serializer.save(author=self.request.user, published_date=timezone.now())
+            if record.source_type:
+                for sighting in record.sightings.all():
+                    history = PostObject.objects.filter(
+                        post__author=self.request.user, object_class=sighting.object_class,
+                        post__source_type=record.source_type,
+                    ).order_by('-last_seen_at', '-id')
+                    old_ids = list(history.values_list('id', flat=True)[3:])
+                    PostObject.objects.filter(id__in=old_ids).delete()
+                # A shared frame survives until no retained class references it.
+                Post.objects.filter(author=self.request.user).exclude(source_type='').filter(
+                    sightings__isnull=True,
+                ).delete()
+
+    @action(detail=True, methods=['patch'], permission_classes=[IsAuthenticated, IsAuthorOrReadOnly])
+    def seen(self, request, pk=None):
+        record = self.get_object()
+        if not record.source_type:
+            raise ValidationError({'source_type': 'This is not a detection post.'})
+        seen_at = serializers.DateTimeField().run_validation(request.data.get('last_seen_at'))
+        names = serializers.ListField(
+            child=serializers.CharField(), allow_empty=False,
+        ).run_validation(request.data.get('object_classes'))
+        with transaction.atomic():
+            record.sightings.filter(object_class__in=names, last_seen_at__lt=seen_at).update(
+                last_seen_at=seen_at,
+            )
+            latest = record.sightings.aggregate(latest=Max('last_seen_at'))['latest']
+            if latest and latest > record.last_seen_at:
+                record.last_seen_at = latest
+                record.save(update_fields=['last_seen_at'])
+        record.refresh_from_db()
+        return Response(self.get_serializer(record).data)
+
 
 def post_list(request):
-    posts = Post.objects.filter(
+    posts = visible_posts(request.user).filter(
         published_date__isnull=False
     ).order_by('-published_date', '-id')
     
+    selected_class = request.GET.get('object_class', '').strip().lower()
+    selected_source = request.GET.get('source_type', '').strip().lower()
+    if selected_class:
+        posts = posts.filter(sightings__object_class=selected_class).annotate(
+            matched_seen_at=Max('sightings__last_seen_at'),
+        ).order_by('-matched_seen_at', '-id')
+    if selected_source in ('phone', 'cctv'):
+        posts = posts.filter(source_type=selected_source)
     start_value = request.GET.get("start", "")
     end_value = request.GET.get("end", "")
     date_error = ""
@@ -73,12 +139,14 @@ def post_list(request):
             "start_date": start_value,
             "end_date": end_value,
             "date_error": date_error,
+            "selected_class": selected_class,
+            "selected_source": selected_source,
         },
     )
     
 def post_detail(request, pk):
     post = get_object_or_404(
-        Post,
+        visible_posts(request.user),
         pk=pk,
         published_date__isnull=False,
     )
@@ -86,7 +154,10 @@ def post_detail(request, pk):
     return render(
         request,
         'blog/post_detail.html',
-        {'post': post},
+        {'post': post, 'objects': [
+            {'object_class': row.object_class, 'boxes': row.boxes,
+             'last_seen_at': row.last_seen_at.isoformat()} for row in post.sightings.all()
+        ], 'selected_class': request.GET.get('object_class', '').strip().lower()},
     )
     
 @login_required(login_url='/api-auth/login/')
@@ -124,6 +195,8 @@ def post_edit(request, pk):
 
     if post.author_id != request.user.pk:
         raise PermissionDenied
+    if post.source_type:
+        raise PermissionDenied('Saved camera frames cannot be edited.')
 
     if request.method == 'POST':
         form = PostForm(

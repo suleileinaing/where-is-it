@@ -12,7 +12,18 @@
   <body>
     <header>
       <h1>My Photo Blog</h1>
+      {% if not request.user.is_authenticated %}
+      <a href="/api-auth/login/?next=/">로그인</a>
+      {% endif %}
       <form method="get">
+        <label>물건 <input name="object_class" value="{{ selected_class }}" placeholder="bottle, cell phone…" /></label>
+        <label>입력
+          <select name="source_type">
+            <option value="">전체</option>
+            <option value="cctv" {% if selected_source == 'cctv' %}selected{% endif %}>CCTV</option>
+            <option value="phone" {% if selected_source == 'phone' %}selected{% endif %}>Phone Camera</option>
+          </select>
+        </label>
         <label
           >시작일 <input type="date" name="start" value="{{ start_date }}"
         /></label>
@@ -26,27 +37,27 @@
       {% if date_error %}
       <p role="alert">{{ date_error }}</p>
       {% endif %}
-      <a
-        class="upload-button"
-        href="{% url 'post_new' %}"
-        aria-label="새 게시물 작성"
-        >+</a
-      >
     </header>
 
     <main>
       {% for post in posts %}
       <article>
         <h2>
-          <a href="{% url 'post_detail' post.pk %}"> {{ post.title }} </a>
+          <a href="{% url 'post_detail' post.pk %}?object_class={{ selected_class|urlencode }}"> {{ post.title }} </a>
         </h2>
 
         <p class="date">
           {{ post.author }} · {{post.published_date|timezone:"Asia/Seoul"|date:"Y-m-d H:i" }}
         </p>
 
+        {% if post.source_type %}
+        <p>입력: {{ post.get_source_type_display }}</p>
+        <p>물건: {% for sighting in post.sightings.all %}{{ sighting.object_class }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+        <p>마지막 발견: {{ post.last_seen_at|timezone:"Asia/Seoul"|date:"Y-m-d H:i:s" }}</p>
+        {% endif %}
+
         {% if post.image %}
-        <a class="photo-link" href="{% url 'post_detail' post.pk %}">
+        <a class="photo-link" href="{% url 'post_detail' post.pk %}?object_class={{ selected_class|urlencode }}">
           <img src="{{ post.image.url }}" alt="{{ post.title }}" />
         </a>
         {% endif %}

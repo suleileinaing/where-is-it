@@ -21,11 +21,6 @@
     </header>
 
     <main class="post-detail">
-      {% if request.user == post.author %}
-      <div class="post-actions">
-        <a href="{% url 'post_edit' post.pk %}">게시물 수정</a>
-      </div>
-      {% endif %}
       <article>
         <h2>{{ post.title }}</h2>
 
@@ -33,12 +28,66 @@
           {{ post.author }} · {{ post.published_date|timezone:"Asia/Seoul"|date:"Y-m-d H:i" }}
         </p>
 
+        {% if post.source_type %}
+        <p>입력: {{ post.get_source_type_display }}</p>
+        {% endif %}
+
         {% if post.image %}
-        <img src="{{ post.image.url }}" alt="{{ post.title }}" />
+        {% if objects %}
+        <label>찾을 물건 <select id="object-choice"></select></label>
+        <p id="object-seen"></p>
+        {% endif %}
+        <div style="position:relative; width:100%;">
+          <img id="history-frame" src="{{ post.image.url }}" alt="{{ post.title }}" style="display:block; width:100%; max-width:none; height:auto; margin:0;" />
+          <canvas id="object-overlay" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none;" aria-label="선택한 물건의 위치"></canvas>
+        </div>
         {% endif %}
 
         <div class="text">{{ post.text|linebreaks }}</div>
       </article>
     </main>
+    {{ objects|json_script:"object-data" }}
+    {{ selected_class|json_script:"selected-class" }}
+    <script>
+      const objects = JSON.parse(document.getElementById('object-data').textContent);
+      const preferred = JSON.parse(document.getElementById('selected-class').textContent);
+      const image = document.getElementById('history-frame');
+      const canvas = document.getElementById('object-overlay');
+      const choice = document.getElementById('object-choice');
+      function drawSelectedObject() {
+        if (!image || !image.complete || !image.naturalWidth || !canvas) return;
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext('2d');
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        const selected = choice && objects.find(item => item.object_class === choice.value);
+        if (!selected) return;
+        document.getElementById('object-seen').textContent =
+          '마지막 발견: ' + new Date(selected.last_seen_at).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul'}) +
+          (selected.boxes.length ? '' : ' · 이전 기록: 좌표 정보 없음');
+        context.strokeStyle = '#00c853';
+        context.fillStyle = '#00c853';
+        context.lineWidth = Math.max(2, canvas.width / 300);
+        context.font = Math.max(16, canvas.width / 40) + 'px sans-serif';
+        for (const [x1, y1, x2, y2] of selected.boxes) {
+          context.strokeRect(x1 * canvas.width, y1 * canvas.height,
+                            (x2 - x1) * canvas.width, (y2 - y1) * canvas.height);
+          context.fillText(selected.object_class, x1 * canvas.width,
+                           Math.max(20, y1 * canvas.height - 6));
+        }
+      }
+      if (choice) {
+        for (const item of objects) {
+          const option = document.createElement('option');
+          option.value = item.object_class;
+          option.textContent = item.object_class;
+          choice.appendChild(option);
+        }
+        if (objects.some(item => item.object_class === preferred)) choice.value = preferred;
+        choice.addEventListener('change', drawSelectedObject);
+      }
+      if (image) image.addEventListener('load', drawSelectedObject);
+      drawSelectedObject();
+    </script>
   </body>
 </html>

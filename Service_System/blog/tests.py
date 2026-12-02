@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Post
+from .models import Post, PostObject
 
 import tempfile
 from io import BytesIO
@@ -521,3 +521,157 @@ class PostAPITests(APITestCase):
         self.assertEqual(post.title, 'Protected title')
         self.assertEqual(post.text, 'Protected description')
         self.assertEqual(post.author, author)
+
+
+class SharedFrameHistoryTests(APITestCase):
+    def setUp(self):
+        self.media = tempfile.TemporaryDirectory()
+        self.addCleanup(self.media.cleanup)
+        override = override_settings(MEDIA_ROOT=self.media.name)
+        override.enable()
+        self.addCleanup(override.disable)
+        self.user = get_user_model().objects.create_user(username='history-owner')
+        self.other = get_user_model().objects.create_user(username='other-owner')
+        self.client.force_authenticate(self.user)
+
+    def upload(self, classes=('bottle', 'vase'), source='cctv', minute=0, objects=None):
+        import json
+        image = BytesIO()
+        Image.new('RGB', (100, 100), 'blue').save(image, format='JPEG')
+        if objects is None:
+            objects = [{'object_class': name, 'last_seen_at': f'2026-12-02T12:{minute:02d}:00Z',
+                        'boxes': [[.1, .2, .3, .6]]} for name in classes]
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post('/api_root/Post/', {
+                'title': '5959 · ' + source + ' · ' + ', '.join(classes),
+                'text': 'Shared whole frame', 'source_type': source, 'camera_name': 'CCTV',
+                'objects_json': json.dumps(objects),
+                'image': SimpleUploadedFile('frame.jpg', image.getvalue(), 'image/jpeg'),
+            }, format='multipart')
+
+    def test_two_classes_share_one_image_and_metadata(self):
+        from pathlib import Path
+        response = self.upload()
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(Post.objects.count(), 1)
+        self.assertEqual(PostObject.objects.count(), 2)
+        self.assertEqual(len(list(Path(self.media.name).rglob('*.jpg'))), 1)
+        self.assertEqual({row['object_class'] for row in response.data['objects']}, {'bottle', 'vase'})
+        self.assertEqual(response.data['objects'][0]['boxes'], [[.1, .2, .3, .6]])
+        for name in ['bottle', 'vase']:
+            history = self.client.get('/api_root/Post/', {'object_class': name, 'source_type': 'cctv'})
+            self.assertEqual(len(history.data), 1)
+            self.assertEqual(history.data[0]['image'], response.data['image'])
+
+    def test_shared_frame_survives_until_last_class_releases_it(self):
+        from pathlib import Path
+        first = self.upload().data['id']
+        image = Path(Post.objects.get(pk=first).image.path)
+        for minute in [1, 2, 3]:
+            self.assertEqual(self.upload(classes=('bottle',), minute=minute).status_code, 201)
+        self.assertEqual(PostObject.objects.filter(object_class='bottle').count(), 3)
+        self.assertFalse(PostObject.objects.filter(post_id=first, object_class='bottle').exists())
+        self.assertTrue(PostObject.objects.filter(post_id=first, object_class='vase').exists())
+        self.assertTrue(image.exists())
+        for minute in [4, 5, 6]:
+            self.assertEqual(self.upload(classes=('vase',), minute=minute).status_code, 201)
+        self.assertFalse(Post.objects.filter(pk=first).exists())
+        self.assertFalse(image.exists())
+        self.assertEqual(PostObject.objects.filter(object_class='vase').count(), 3)
+
+    def test_sources_and_accounts_are_independent(self):
+        for source in ['cctv', 'phone']:
+            for minute in [1, 4, 2, 3]:
+                self.assertEqual(self.upload(classes=('bottle',), source=source, minute=minute).status_code, 201)
+            response = self.client.get('/api_root/Post/', {'source_type': source, 'object_class': 'bottle'})
+            self.assertEqual(len(response.data), 3)
+            self.assertEqual([row['objects'][0]['last_seen_at'] for row in response.data], [
+                '2026-12-02T12:04:00Z', '2026-12-02T12:03:00Z', '2026-12-02T12:02:00Z',
+            ])
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.get('/api_root/Post/').data, [])
+        foreign_id = self.upload().data['id']
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.get(f'/api_root/Post/{foreign_id}/').status_code, 404)
+        self.assertEqual(self.client.delete(f'/api_root/Post/{foreign_id}/').status_code, 404)
+
+    def test_seen_updates_only_the_visible_class_without_new_image(self):
+        post_id = self.upload().data['id']
+        url = f'/api_root/Post/{post_id}/seen/'
+        response = self.client.patch(url, {'last_seen_at': '2026-12-02T12:05:00Z',
+                                          'object_classes': ['bottle']}, format='json')
+        self.assertEqual(response.status_code, 200)
+        sightings = {row['object_class']: row for row in response.data['objects']}
+        self.assertEqual(sightings['bottle']['last_seen_at'], '2026-12-02T12:05:00Z')
+        self.assertEqual(sightings['vase']['last_seen_at'], '2026-12-02T12:00:00Z')
+        self.assertEqual(Post.objects.count(), 1)
+        self.assertEqual(self.client.patch(url, {}, format='json').status_code, 400)
+        self.assertEqual(self.client.patch(url, {'last_seen_at': None, 'object_classes': ['bottle']}, format='json').status_code, 400)
+
+    def test_invalid_coordinates_and_metadata_are_rejected(self):
+        for boxes in [[[.8, .2, .1, .7]], [[0, 0, 2, 1]], [], [[0, .2, float('nan'), .6]]]:
+            response = self.upload(objects=[{'object_class': 'bottle',
+                'last_seen_at': '2026-12-02T12:00:00Z', 'boxes': boxes}])
+            self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.upload(objects=[]).status_code, 400)
+        self.assertEqual(self.upload(classes=('bottle', 'bottle')).status_code, 400)
+        self.assertEqual(self.upload(source='invalid').status_code, 400)
+        self.assertEqual(Post.objects.count(), 0)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.upload().status_code, 401)
+
+    def test_blog_detail_has_saved_boxes_and_selected_class(self):
+        post_id = self.upload().data['id']
+        self.client.force_login(self.user)
+        response = self.client.get(f'/post/{post_id}/?object_class=vase')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['selected_class'], 'vase')
+        self.assertEqual(len(response.context['objects']), 2)
+        self.assertContains(response, 'object-overlay')
+        self.assertContains(response, 'object-data')
+        response = self.client.get('/?object_class=vase&source_type=cctv')
+        self.assertContains(response, '5959')
+        self.client.logout()
+        self.assertEqual(self.client.get(f'/post/{post_id}/').status_code, 404)
+
+    def test_explicit_delete_removes_shared_image(self):
+        from pathlib import Path
+        post_id = self.upload().data['id']
+        image = Path(Post.objects.get(pk=post_id).image.path)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.client.delete(f'/api_root/Post/{post_id}/').status_code, 204)
+        self.assertFalse(image.exists())
+        self.assertEqual(PostObject.objects.count(), 0)
+
+    def test_snapshot_image_and_metadata_cannot_be_replaced(self):
+        post_id = self.upload().data['id']
+        original = Post.objects.get(pk=post_id).image.name
+        image = BytesIO()
+        Image.new('RGB', (10, 10), 'red').save(image, format='JPEG')
+        response = self.client.patch(f'/api_root/Post/{post_id}/', {
+            'image': SimpleUploadedFile('replacement.jpg', image.getvalue(), 'image/jpeg'),
+        }, format='multipart')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Post.objects.get(pk=post_id).image.name, original)
+        self.assertEqual(self.client.patch(f'/api_root/Post/{post_id}/', {
+            'objects_json': '[]',
+        }, format='json').status_code, 400)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(f'/post/{post_id}/edit/').status_code, 403)
+
+    def test_class_search_orders_by_that_class_not_other_objects(self):
+        first = self.upload().data['id']
+        second = self.upload(minute=1).data['id']
+        # Seeing a vase more recently must not make an older bottle sighting rank first.
+        response = self.client.patch(f'/api_root/Post/{first}/seen/', {
+            'last_seen_at': '2026-12-02T12:05:00Z', 'object_classes': ['vase'],
+        }, format='json')
+        self.assertEqual(response.status_code, 200)
+        response = self.client.get('/api_root/Post/?object_class=bottle')
+        self.assertEqual([row['id'] for row in response.data], [second, first])
+        response = self.client.get('/api_root/Post/?object_class=vase')
+        self.assertEqual([row['id'] for row in response.data], [first, second])
+        self.assertEqual(self.client.patch(f'/api_root/Post/{first}/seen/', {
+            'last_seen_at': '2026-12-02T12:02:00Z', 'object_classes': ['vase'],
+        }, format='json').status_code, 200)
+        self.assertEqual(PostObject.objects.get(post_id=first, object_class='vase').last_seen_at.minute, 5)

@@ -6,6 +6,7 @@ local.properties
 
 # Python and Django
 .venv/
+.venv-edge/
 .venv02/
 __pycache__/
 *.pyc

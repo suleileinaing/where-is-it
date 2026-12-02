@@ -98,6 +98,8 @@ def run(
     half=False,  # use FP16 half-precision inference
     dnn=False,  # use OpenCV DNN for ONNX inference
     vid_stride=1,  # video frame-rate stride
+    source_type='cctv',
+    target_class=None,
 ):
     
     source = str(source)
@@ -151,7 +153,7 @@ def run(
                 writer.writeheader()
             writer.writerow(data)
 
-    cd = ChangeDetection(names)
+    cd = ChangeDetection(names, source_type=source_type, target_class=target_class)
     # Run inference
     model.warmup(imgsz=(1 if pt or model.triton else bs, 3, *imgsz))  # warmup
     seen, windows, dt = 0, [], (Profile(device=device), Profile(device=device), Profile(device=device))
@@ -196,8 +198,8 @@ def run(
             s += "{:g}x{:g} ".format(*im.shape[2:])  # print string
             gn = torch.tensor(im0.shape)[[1, 0, 1, 0]]  # normalization gain whwh
             imc = im0.copy() if save_crop else im0  # for save_crop
+            history_frame = im0.copy()  # History needs a clean frame before preview boxes are drawn.
             annotator = Annotator(im0, line_width=line_thickness, example=str(names))
-            detected = [0 for _ in range(len(names))]
             
             if len(det):
                 # Rescale boxes from img_size to im0 size
@@ -211,7 +213,6 @@ def run(
                 # Write results
                 for *xyxy, conf, cls in reversed(det):
                     c = int(cls)  # integer class
-                    detected[c] = 1
                     label = names[c]
                     confidence = float(conf)
                     confidence_str = f"{confidence:.2f}"
@@ -239,7 +240,7 @@ def run(
 
             # Stream results
             im0 = annotator.result()
-            cd.add(names, detected, save_dir, im0)
+            cd.add(det.tolist(), history_frame)
             
             if view_img:
                 if platform.system() == "Linux" and p not in windows:
@@ -361,6 +362,8 @@ def parse_opt():
     parser.add_argument("--half", action="store_true", help="use FP16 half-precision inference")
     parser.add_argument("--dnn", action="store_true", help="use OpenCV DNN for ONNX inference")
     parser.add_argument("--vid-stride", type=int, default=1, help="video frame-rate stride")
+    parser.add_argument('--source-type', choices=['cctv', 'phone'], default='cctv', help='history source and detection rule')
+    parser.add_argument('--target-class', help='COCO class name for a phone search, e.g. bottle or "cell phone"')
     opt = parser.parse_args()
     opt.imgsz *= 2 if len(opt.imgsz) == 1 else 1  # expand
     print_args(vars(opt))
