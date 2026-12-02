@@ -60,6 +60,12 @@
         </LinearLayout>
 
 
+        <Spinner
+            android:id="@+id/detailObjectChoice"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:contentDescription="사진에서 위치를 표시할 물건" />
+
         <ImageView
             android:id="@+id/detailImage"
             android:layout_width="match_parent"

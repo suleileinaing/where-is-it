@@ -8,6 +8,21 @@
     android:orientation="vertical"
     android:padding="16dp">
 
+    <TextView
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="어딨지?" android:textSize="28sp" android:textStyle="bold"
+        android:textColor="#142B55" android:padding="12dp" />
+    <AutoCompleteTextView
+        android:id="@+id/objectSearch"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="48dp" android:padding="12dp"
+        android:hint="찾을 물건 선택 또는 입력 (예: 병, 휴대폰)"
+        android:inputType="text" android:singleLine="true" android:completionThreshold="0" />
+    <Spinner
+        android:id="@+id/spinnerSource"
+        android:layout_width="match_parent" android:layout_height="48dp"
+        android:contentDescription="CCTV 또는 Phone Camera 기록 선택" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -21,24 +36,13 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginEnd="4dp"
-            android:text="동기화"
+            android:text="발견 기록 검색"
             android:textColor="#000000"
             app:backgroundTint="#4D07A9F2"
             app:cornerRadius="12dp"
             app:strokeColor="#000000"
             app:strokeWidth="1dp" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_save"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="새로운 이미지 게시"
-            android:textColor="#000000"
-            app:backgroundTint="#4D07A9F2"
-            app:cornerRadius="12dp"
-            app:strokeColor="#000000"
-            app:strokeWidth="1dp"/>
 
     </LinearLayout>
 
@@ -90,7 +94,7 @@
             android:paddingStart="8dp"
             android:paddingEnd="8dp"
             android:textSize="14sp"
-            android:text="동기화 버튼을 눌러 주세요." />
+            android:text="물건과 입력을 선택하고 기록 검색을 눌러 주세요." />
 
         <Spinner
             android:id="@+id/spinnerSort"

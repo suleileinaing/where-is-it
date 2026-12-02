@@ -12,7 +12,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.json.JSONArray;
@@ -30,16 +29,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import android.view.View;
-import androidx.appcompat.app.AlertDialog;
 import android.net.Uri;
-import android.widget.ImageView;
 
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
-import java.io.DataOutputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.UUID;
-import android.widget.EditText;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Spinner;
@@ -51,7 +42,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 
 public class MainActivity extends AppCompatActivity {
 
-    private final String siteUrl = "https://sulei2707.pythonanywhere.com";;
+    private final String siteUrl = BuildConfig.PHOTO_BASE_URL;
     private final ExecutorService executor =
             Executors.newSingleThreadExecutor();
 
@@ -59,26 +50,11 @@ public class MainActivity extends AppCompatActivity {
     private Button loadButton;
     private RecyclerView recyclerView;
 
-    private Uri selectedImageUri;
-    private ImageView imagePreview;
-    private Button removeImageButton;
-    private TextView selectedImageText;
+    private android.widget.AutoCompleteTextView objectSearch;
+    private Spinner sourceSpinner;
+    private String selectedClass = "";
+    private String selectedSource = "cctv";
 
-    private final ActivityResultLauncher<String> imagePicker =
-            registerForActivityResult(
-                    new ActivityResultContracts.GetContent(),
-                    uri -> {
-                        if (uri != null && imagePreview != null) {
-                            selectedImageUri = uri;
-                            imagePreview.setImageURI(uri);
-                            imagePreview.setVisibility(View.VISIBLE);
-                            removeImageButton.setVisibility(View.VISIBLE);
-                            selectedImageText.setText(
-                                    "사진이 선택되었습니다."
-                            );
-                        }
-                    }
-            );
     private final List<PhotoPost> allPosts = new ArrayList<>();
     private boolean showSavedOnly = false;
     private boolean latestFirst = true;
@@ -137,12 +113,28 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
 
+            selectedClass = normalizeClass(objectSearch.getText().toString());
+            boolean supported = false;
+            for (String item : getResources().getStringArray(R.array.object_classes)) {
+                if (normalizeClass(item).equals(selectedClass)) supported = true;
+            }
+            if (!supported) {
+                objectSearch.setError("지원하는 물건을 선택하거나 입력해 주세요.");
+                return;
+            }
+            selectedSource = new String[]{"cctv", "phone", ""}[sourceSpinner.getSelectedItemPosition()];
             downloadImages();
         });
 
-        findViewById(R.id.btn_save).setOnClickListener(
-                v -> showUploadDialog()
-        );
+        objectSearch = findViewById(R.id.objectSearch);
+        objectSearch.setAdapter(new ArrayAdapter<>(this,
+                android.R.layout.simple_dropdown_item_1line,
+                getResources().getStringArray(R.array.object_classes)));
+        objectSearch.setOnClickListener(v -> objectSearch.showDropDown());
+        sourceSpinner = findViewById(R.id.spinnerSource);
+        sourceSpinner.setAdapter(new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_dropdown_item,
+                new String[]{"CCTV", "Phone Camera", "전체"}));
 
         Spinner sortSpinner = findViewById(R.id.spinnerSort);
 
@@ -177,265 +169,6 @@ public class MainActivity extends AppCompatActivity {
                 }
         );
     }
-    private void writeTextField(
-            DataOutputStream output,
-            String boundary,
-            String name,
-            String value
-    ) throws IOException {
-
-        String field = "--" + boundary + "\r\n"
-                + "Content-Disposition: form-data; name=\""
-                + name + "\"\r\n"
-                + "Content-Type: text/plain; charset=UTF-8\r\n"
-                + "\r\n"
-                + value + "\r\n";
-
-        output.write(field.getBytes(StandardCharsets.UTF_8));
-    }
-
-    private void uploadPost(String title, String text, Uri imageUri) {
-        String token = BuildConfig.PHOTO_API_TOKEN.trim();
-
-        if (token.isEmpty()) {
-            Toast.makeText(
-                    this,
-                    "Input token in local.properties",
-                    Toast.LENGTH_LONG
-            ).show();
-            return;
-        }
-
-        textView.setText("업로드 중...");
-
-        executor.execute(() -> {
-            HttpURLConnection connection = null;
-
-            try {
-                String boundary = "PhotoViewer-" + UUID.randomUUID();
-
-                connection = (HttpURLConnection) new URL(
-                        siteUrl + "/api_root/Post/"
-                ).openConnection();
-
-                connection.setRequestMethod("POST");
-                connection.setDoOutput(true);
-                connection.setConnectTimeout(15000);
-                connection.setReadTimeout(30000);
-
-                connection.setRequestProperty(
-                        "Authorization", "Token " + token
-                );
-                connection.setRequestProperty(
-                        "Accept", "application/json"
-                );
-                connection.setRequestProperty(
-                        "Content-Type",
-                        "multipart/form-data; boundary=" + boundary
-                );
-
-                String mimeType =
-                        getContentResolver().getType(imageUri);
-
-                if (mimeType == null) {
-                    mimeType = "application/octet-stream";
-                }
-
-                try (InputStream imageStream =
-                             getContentResolver().openInputStream(imageUri)) {
-
-                    if (imageStream == null) {
-                        throw new IOException("Cannot open selected image");
-                    }
-
-                    try (DataOutputStream output =
-                                 new DataOutputStream(
-                                         connection.getOutputStream()
-                                 )) {
-
-                        writeTextField(output, boundary, "title", title);
-                        writeTextField(output, boundary, "text", text);
-
-                        String extension = android.webkit.MimeTypeMap
-                                .getSingleton()
-                                .getExtensionFromMimeType(mimeType);
-
-                        if (extension == null) {
-                            throw new IOException(
-                                    "Cannot identify image format. Please choose JPG or PNG."
-                            );
-                        }
-
-                        String fileName = "upload." + extension;
-
-                        String imageHeader = "--" + boundary + "\r\n"
-                                + "Content-Disposition: form-data; "
-                                + "name=\"image\"; filename=\"" + fileName + "\"\r\n"
-                                + "Content-Type: " + mimeType + "\r\n\r\n";
-                        output.write(
-                                imageHeader.getBytes(StandardCharsets.UTF_8)
-                        );
-
-                        byte[] buffer = new byte[8192];
-                        int count;
-
-                        while ((count = imageStream.read(buffer)) != -1) {
-                            output.write(buffer, 0, count);
-                        }
-
-                        output.writeBytes(
-                                "\r\n--" + boundary + "--\r\n"
-                        );
-                        output.flush();
-                    }
-                }
-
-                int responseCode = connection.getResponseCode();
-
-                if (responseCode != 201) {
-                    StringBuilder details = new StringBuilder();
-
-                    InputStream errorStream = connection.getErrorStream();
-
-                    if (errorStream != null) {
-                        try (BufferedReader reader = new BufferedReader(
-                                new InputStreamReader(errorStream, "UTF-8")
-                        )) {
-                            String line;
-                            while ((line = reader.readLine()) != null) {
-                                details.append(line);
-                            }
-                        }
-                    }
-
-                    throw new IOException(
-                            "Upload HTTP " + responseCode + ": " + details
-                    );
-                }
-
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) {
-                        return;
-                    }
-
-                    Toast.makeText(
-                            this,
-                            "게시 완료!",
-                            Toast.LENGTH_SHORT
-                    ).show();
-
-                    downloadImages();
-                });
-
-            } catch (Exception error) {
-                android.util.Log.e(
-                        "PhotoViewerNetwork", "Upload failed", error
-                );
-
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) {
-                        return;
-                    }
-
-                    textView.setText(
-                            "업로드 실패: " + error.getMessage()
-                    );
-                });
-
-            } finally {
-                if (connection != null) {
-                    connection.disconnect();
-                }
-            }
-        });
-    }
-    private void showUploadDialog() {
-        selectedImageUri = null;
-
-        View form = getLayoutInflater().inflate(
-                R.layout.dialog_upload,
-                null
-        );
-
-        EditText titleInput = form.findViewById(R.id.editTitle);
-        EditText textInput = form.findViewById(R.id.editText);
-
-        imagePreview = form.findViewById(R.id.imagePreview);
-        selectedImageText = form.findViewById(
-                R.id.textSelectedImage
-        );
-
-        removeImageButton = form.findViewById(
-                R.id.btnRemoveImage
-        );
-
-        removeImageButton.setOnClickListener(v -> {
-            selectedImageUri = null;
-
-            imagePreview.setImageDrawable(null);
-            imagePreview.setVisibility(View.GONE);
-
-            selectedImageText.setText(
-                    "선택한 사진이 없습니다."
-            );
-
-            removeImageButton.setVisibility(View.GONE);
-        });
-
-        form.findViewById(R.id.btnChooseImage)
-                .setOnClickListener(v ->
-                        imagePicker.launch("image/*")
-                );
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("새로운 이미지 게시")
-                .setView(form)
-                .setNegativeButton("취소", null)
-                .setPositiveButton("게시", null)
-                .create();
-
-        dialog.setOnShowListener(ignored ->
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                        .setOnClickListener(v -> {
-                            String title =
-                                    titleInput.getText().toString().trim();
-                            String text =
-                                    textInput.getText().toString().trim();
-
-                            if (title.isEmpty()) {
-                                titleInput.setError("제목을 입력해 주세요.");
-                                return;
-                            }
-
-                            if (text.isEmpty()) {
-                                textInput.setError("내용을 입력해 주세요.");
-                                return;
-                            }
-
-                            if (selectedImageUri == null) {
-                                Toast.makeText(
-                                        this,
-                                        "사진을 선택해 주세요.",
-                                        Toast.LENGTH_SHORT
-                                ).show();
-                                return;
-                            }
-
-                            uploadPost(title, text, selectedImageUri);
-                            dialog.dismiss();
-                        })
-        );
-
-        dialog.show();
-        int buttonColor = android.graphics.Color.parseColor("#000000");
-
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
-                .setTextColor(buttonColor);
-
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setTextColor(buttonColor);
-    }
-
     private HttpURLConnection connect(String address)
             throws IOException {
 
@@ -445,12 +178,31 @@ public class MainActivity extends AppCompatActivity {
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(10000);
+        if (address.startsWith(siteUrl + "/")) {
+            String token = BuildConfig.PHOTO_API_TOKEN.trim();
+            if (!token.isEmpty()) connection.setRequestProperty("Authorization", "Token " + token);
+        }
         return connection;
+    }
+
+    private String normalizeClass(String value) {
+        value = value.trim().toLowerCase(java.util.Locale.ROOT);
+        int open = value.lastIndexOf('(');
+        if (open >= 0 && value.endsWith(")")) value = value.substring(open + 1, value.length() - 1);
+        switch (value) {
+            case "병": return "bottle";
+            case "휴대폰": case "핸드폰": case "phone": return "cell phone";
+            case "노트북": return "laptop";
+            case "컵": return "cup";
+            case "책": return "book";
+            case "꽃병": return "vase";
+            default: return value;
+        }
     }
 
     private void downloadImages() {
         loadButton.setEnabled(false);
-        textView.setText("동기화 중...");
+        textView.setText("발견 기록 검색 중...");
 
         executor.execute(() -> {
             List<PhotoPost> images = new ArrayList<>();
@@ -460,7 +212,8 @@ public class MainActivity extends AppCompatActivity {
                 StringBuilder json = new StringBuilder();
 
                 HttpURLConnection api =
-                        connect(siteUrl + "/api_root/Post/");
+                        connect(siteUrl + "/api_root/Post/?object_class="
+                                + Uri.encode(selectedClass) + "&source_type=" + Uri.encode(selectedSource));
 
                 api.setRequestProperty("Accept", "application/json");
 
@@ -489,6 +242,7 @@ public class MainActivity extends AppCompatActivity {
 
                 for (int i = 0; i < posts.length(); i++) {
                     JSONObject post = posts.getJSONObject(i);
+                    if (post.optString("source_type", "").isEmpty()) continue;
                     String imageUrl = post.optString("image", "");
 
                     if (imageUrl.isEmpty()
@@ -526,7 +280,10 @@ public class MainActivity extends AppCompatActivity {
                                     post.optString("text", ""),
                                     post.optString("published_date", ""),
                                     imageUrl,
-                                    bitmap
+                                    bitmap,
+                                    post.optString("source_type", ""),
+                                    post.optString("last_seen_at", ""),
+                                    post.optJSONArray("objects")
                             ));
                         }
                     } finally {
@@ -546,8 +303,6 @@ public class MainActivity extends AppCompatActivity {
                     displayPosts();
 
                     loadButton.setEnabled(true);
-
-                    loadButton.setEnabled(true);
                 });
 
             } catch (Exception error) {
@@ -557,7 +312,7 @@ public class MainActivity extends AppCompatActivity {
                     }
 
                     textView.setText(
-                            "동기화 실패: " + error.getMessage()
+                            "검색 실패: " + error.getMessage()
                     );
                     loadButton.setEnabled(true);
                 });
@@ -601,7 +356,8 @@ public class MainActivity extends AppCompatActivity {
                         visiblePosts,
                         this::displayPosts,
                         currentUserId,
-                        this::deletePost
+                        this::deletePost,
+                        selectedClass
                 )
         );
 
@@ -615,8 +371,8 @@ public class MainActivity extends AppCompatActivity {
         } else {
             textView.setText(
                     visiblePosts.isEmpty()
-                            ? "게시물이 없습니다."
-                            : "전체 게시물: "
+                            ? "발견 기록이 없습니다. 다른 물건이나 입력을 선택해 주세요."
+                            : "발견 기록: "
                             + visiblePosts.size() + "개"
             );
         }
@@ -625,7 +381,7 @@ public class MainActivity extends AppCompatActivity {
     private Instant postTime(PhotoPost post) {
         try {
             return OffsetDateTime.parse(
-                    post.publishedDate
+                    post.lastSeenAt(selectedClass)
             ).toInstant();
         } catch (DateTimeParseException error) {
             return Instant.MIN;
@@ -636,7 +392,7 @@ public class MainActivity extends AppCompatActivity {
         String token = BuildConfig.PHOTO_API_TOKEN.trim();
 
         if (token.isEmpty()) {
-            return -1;
+            throw new IOException("local.properties에 PHOTO_API_TOKEN을 설정해 주세요.");
         }
 
         HttpURLConnection connection =
@@ -655,7 +411,7 @@ public class MainActivity extends AppCompatActivity {
             int code = connection.getResponseCode();
 
             if (code == 401 || code == 403) {
-                return -1;
+                throw new IOException("로그인 토큰을 확인해 주세요.");
             }
 
             if (code != 200) {
@@ -762,6 +518,18 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 100) {
+            if (grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                loadButton.performClick();
+            } else {
+                textView.setText("로컬 서버에 연결하려면 네트워크 접근을 허용해 주세요.");
+            }
+        }
     }
 
     @Override

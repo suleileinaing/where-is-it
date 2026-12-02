@@ -10,7 +10,11 @@
         android:id="@+id/imageViewItem"
         android:layout_width="match_parent"
         android:layout_height="180dp"
-        android:scaleType="centerCrop"
+        android:scaleType="fitCenter"
         android:contentDescription="Blog photo" />
 
+    <TextView
+        android:id="@+id/imageCaption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textSize="12sp" android:textColor="#142B55" android:padding="4dp" />
 </LinearLayout>

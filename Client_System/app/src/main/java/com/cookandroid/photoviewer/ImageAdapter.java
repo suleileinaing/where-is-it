@@ -5,6 +5,10 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
+import android.widget.Spinner;
+import android.widget.ArrayAdapter;
+import android.widget.AdapterView;
+import java.util.ArrayList;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
@@ -28,6 +32,7 @@ public class ImageAdapter
         extends RecyclerView.Adapter<ImageAdapter.ImageViewHolder> {
 
     private final long currentUserId;
+    private final String selectedClass;
 
     private final List<PhotoPost> imageList;
 
@@ -38,11 +43,13 @@ public class ImageAdapter
             List<PhotoPost> imageList,
             Runnable onDetailClosed,
             long currentUserId,
-            Consumer<PhotoPost> onDeleteRequested
+            Consumer<PhotoPost> onDeleteRequested,
+            String selectedClass
     ) {
         this.imageList = imageList;
         this.onDetailClosed = onDetailClosed;
         this.currentUserId = currentUserId;
+        this.selectedClass = selectedClass;
         this.onDeleteRequested = onDeleteRequested;
     }
 
@@ -65,7 +72,8 @@ public class ImageAdapter
 
         PhotoPost post = imageList.get(position);
 
-        holder.imageView.setImageBitmap(post.image);
+        holder.imageView.setImageBitmap(post.highlightedImage(selectedClass));
+        holder.caption.setText(post.sourceLabel() + " · " + post.formattedSeenAt(selectedClass));
 
         holder.imageView.setOnClickListener(v -> {
             View detail = LayoutInflater.from(v.getContext())
@@ -76,8 +84,37 @@ public class ImageAdapter
             ImageView image = detail.findViewById(R.id.detailImage);
 
             title.setText(post.title);
-            text.setText(post.text);
-            image.setImageBitmap(post.image);
+            Spinner objectChoice = detail.findViewById(R.id.detailObjectChoice);
+            List<String> classes = new ArrayList<>();
+            for (PhotoPost.Sighting object : post.objects) classes.add(object.objectClass);
+            if (classes.isEmpty()) {
+                objectChoice.setVisibility(View.GONE);
+                image.setImageBitmap(post.image);
+                image.setTag(post.image);
+                text.setText(post.sourceLabel() + "\n" + post.text);
+            } else {
+                objectChoice.setAdapter(new ArrayAdapter<>(v.getContext(),
+                        android.R.layout.simple_spinner_dropdown_item, classes));
+                int initial = Math.max(0, classes.indexOf(selectedClass));
+                objectChoice.setSelection(initial);
+                java.util.function.Consumer<String> showObject = name -> {
+                    Bitmap highlighted = post.highlightedImage(name);
+                    image.setImageBitmap(highlighted);
+                    image.setTag(highlighted);
+                    text.setText("입력: " + post.sourceLabel() + "\n물건: " + name
+                            + "\n마지막 발견: " + post.formattedSeenAt(name)
+                            + "\n기록 번호: " + post.id);
+                };
+                showObject.accept(classes.get(initial));
+                objectChoice.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                    @Override
+                    public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                        showObject.accept(classes.get(position));
+                    }
+                    @Override
+                    public void onNothingSelected(AdapterView<?> parent) { }
+                });
+            }
 
             Button deleteButton = detail.findViewById(
                     R.id.btnDeletePost
@@ -92,7 +129,7 @@ public class ImageAdapter
 
 
             image.setOnClickListener(imageView ->
-                    showZoom(imageView.getContext(), post.image)
+                    showZoom(imageView.getContext(), (Bitmap) image.getTag())
             );
 
             SharedPreferences savedPosts =
@@ -176,10 +213,12 @@ public class ImageAdapter
             extends RecyclerView.ViewHolder {
 
         final ImageView imageView;
+        final TextView caption;
 
         public ImageViewHolder(@NonNull View itemView) {
             super(itemView);
             imageView = itemView.findViewById(R.id.imageViewItem);
+            caption = itemView.findViewById(R.id.imageCaption);
         }
     }
 
