@@ -1,0 +1,67 @@
+{% load static %} {% load tz %}
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My Photo Blog</title>
+    <link rel="stylesheet" href="{% static 'blog/css/style.css' %}" />
+    <link rel="icon" type="image/png" href="{% static 'blog/favicon.png' %}" />
+  </head>
+
+  <body>
+    <header>
+      <h1>My Photo Blog</h1>
+      <form method="get">
+        <label
+          >시작일 <input type="date" name="start" value="{{ start_date }}"
+        /></label>
+        <label
+          >종료일 <input type="date" name="end" value="{{ end_date }}"
+        /></label>
+        <button type="submit">검색</button>
+        <a href="{{ request.path }}">초기화</a>
+      </form>
+
+      {% if date_error %}
+      <p role="alert">{{ date_error }}</p>
+      {% endif %}
+      <a
+        class="upload-button"
+        href="{% url 'post_new' %}"
+        aria-label="새 게시물 작성"
+        >+</a
+      >
+    </header>
+
+    <main>
+      {% for post in posts %}
+      <article>
+        <h2>
+          <a href="{% url 'post_detail' post.pk %}"> {{ post.title }} </a>
+        </h2>
+
+        <p class="date">
+          {{ post.author }} · {{post.published_date|timezone:"Asia/Seoul"|date:"Y-m-d H:i" }}
+        </p>
+
+        {% if post.image %}
+        <a class="photo-link" href="{% url 'post_detail' post.pk %}">
+          <img src="{{ post.image.url }}" alt="{{ post.title }}" />
+        </a>
+        {% endif %}
+
+        <div class="text">{{ post.text|linebreaks }}</div>
+      </article>
+      {% empty %}
+      <article>
+        {% if not date_error %} {% if start_date or end_date %}
+        <p>선택한 기간에 게시된 사진이 없습니다.</p>
+        {% else %}
+        <p>아직 게시된 사진이 없습니다.</p>
+        {% endif %} {% endif %}
+      </article>
+      {% endfor %}
+    </main>
+  </body>
+</html>

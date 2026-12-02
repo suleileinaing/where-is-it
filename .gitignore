@@ -1,0 +1,29 @@
+# Local credentials
+local.properties
+.django-secret-key
+.env
+.env.*
+
+# Python and Django
+.venv/
+.venv02/
+__pycache__/
+*.pyc
+*.sqlite3
+.coverage
+htmlcov/
+/Service_System/media/
+
+# Android
+.gradle/
+.idea/
+*.iml
+build/
+
+# YOLO output and downloaded weights
+/Edge_System/yolov5/runs/
+/Edge_System/yolov5/*.pt
+
+# macOS and Word temporary files
+.DS_Store
+~$*
