@@ -23,6 +23,12 @@
         android:layout_width="match_parent" android:layout_height="48dp"
         android:contentDescription="CCTV 또는 Phone Camera 기록 선택" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_camera"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="카메라로 찾기" android:textColor="#FFFFFF"
+        app:backgroundTint="#142B55" app:cornerRadius="12dp" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

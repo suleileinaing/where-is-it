@@ -10,7 +10,7 @@ import requests
 
 
 class ChangeDetection:
-    def __init__(self, names, source_type='cctv', target_class=None):
+    def __init__(self, names, source_type='cctv', target_class=None, token=None):
         if source_type not in ('cctv', 'phone'):
             raise ValueError('source_type must be cctv or phone')
         target_class = target_class.strip().lower() if target_class else None
@@ -29,15 +29,17 @@ class ChangeDetection:
         self.pending = {}
         self.last_request_at = {}
 
-        username = input('Django username: ')
-        password = getpass.getpass('Django password: ')
-        response = requests.post(
-            self.host + '/api-token-auth/',
-            data={'username': username, 'password': password}, timeout=10,
-        )
-        response.raise_for_status()
-        self.token = response.json()['token']
-        print('Django login successful.')
+        if token is None:
+            username = input('Django username: ')
+            password = getpass.getpass('Django password: ')
+            response = requests.post(
+                self.host + '/api-token-auth/',
+                data={'username': username, 'password': password}, timeout=10,
+            )
+            response.raise_for_status()
+            token = response.json()['token']
+            print('Django login successful.')
+        self.token = token
 
     def moved(self, previous, current):
         # Match nearby centers within a class; this does not identify individual objects.

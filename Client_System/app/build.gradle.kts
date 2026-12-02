@@ -30,6 +30,10 @@ android {
             "String", "PHOTO_BASE_URL",
             "\"${localProperties.getProperty("PHOTO_BASE_URL", "http://10.0.2.2:8000").trimEnd('/')}\""
         )
+        buildConfigField(
+            "String", "PHONE_EDGE_URL",
+            "\"${localProperties.getProperty("PHONE_EDGE_URL", "ws://10.0.2.2:8765")}\""
+        )
         applicationId = "com.cookandroid.photoviewer"
         minSdk = 33
         targetSdk = 37
@@ -62,4 +66,8 @@ dependencies {
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)
     implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.camera:camera-camera2:1.5.3")
+    implementation("androidx.camera:camera-lifecycle:1.5.3")
+    implementation("androidx.camera:camera-view:1.5.3")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }

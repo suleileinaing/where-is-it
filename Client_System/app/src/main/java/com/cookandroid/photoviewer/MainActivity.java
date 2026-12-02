@@ -113,15 +113,9 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
 
-            selectedClass = normalizeClass(objectSearch.getText().toString());
-            boolean supported = false;
-            for (String item : getResources().getStringArray(R.array.object_classes)) {
-                if (normalizeClass(item).equals(selectedClass)) supported = true;
-            }
-            if (!supported) {
-                objectSearch.setError("지원하는 물건을 선택하거나 입력해 주세요.");
-                return;
-            }
+            String target = readSelectedClass();
+            if (target == null) return;
+            selectedClass = target;
             selectedSource = new String[]{"cctv", "phone", ""}[sourceSpinner.getSelectedItemPosition()];
             downloadImages();
         });
@@ -131,6 +125,13 @@ public class MainActivity extends AppCompatActivity {
                 android.R.layout.simple_dropdown_item_1line,
                 getResources().getStringArray(R.array.object_classes)));
         objectSearch.setOnClickListener(v -> objectSearch.showDropDown());
+        findViewById(R.id.btn_camera).setOnClickListener(v -> {
+            String target = readSelectedClass();
+            if (target == null) return;
+            android.content.Intent intent = new android.content.Intent(this, CameraSearchActivity.class);
+            intent.putExtra("target_class", target);
+            startActivity(intent);
+        });
         sourceSpinner = findViewById(R.id.spinnerSource);
         sourceSpinner.setAdapter(new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_dropdown_item,
@@ -183,6 +184,18 @@ public class MainActivity extends AppCompatActivity {
             if (!token.isEmpty()) connection.setRequestProperty("Authorization", "Token " + token);
         }
         return connection;
+    }
+
+    private String readSelectedClass() {
+        String value = normalizeClass(objectSearch.getText().toString());
+        for (String item : getResources().getStringArray(R.array.object_classes)) {
+            if (normalizeClass(item).equals(value)) {
+                objectSearch.setError(null);
+                return value;
+            }
+        }
+        objectSearch.setError("지원하는 물건을 선택하거나 입력해 주세요.");
+        return null;
     }
 
     private String normalizeClass(String value) {

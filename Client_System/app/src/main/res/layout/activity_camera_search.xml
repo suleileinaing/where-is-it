@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cameraMain"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="#10213D">
+    <TextView android:id="@+id/cameraTarget"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:padding="16dp" android:textSize="22sp" android:textStyle="bold" android:textColor="#FFFFFF" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <androidx.camera.view.PreviewView android:id="@+id/cameraPreview"
+            android:layout_width="match_parent" android:layout_height="match_parent" />
+        <ImageView android:id="@+id/foundFrame"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="#10213D" android:scaleType="fitCenter"
+            android:visibility="gone" android:contentDescription="발견한 물건의 위치" />
+    </FrameLayout>
+    <TextView android:id="@+id/cameraStatus"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:padding="12dp" android:textSize="17sp" android:textColor="#FFFFFF"
+        android:text="카메라와 Edge 연결 준비 중..." />
+    <TextView android:id="@+id/cameraLatency"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:padding="12dp" android:textColor="#CADAF4"
+        android:text="프레임 응답 시간: 측정 전" />
+    <Button android:id="@+id/retryCameraSearch"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:text="다시 찾기" />
+    <Button android:id="@+id/closeCameraSearch"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:text="기록 화면으로 돌아가기" />
+</LinearLayout>

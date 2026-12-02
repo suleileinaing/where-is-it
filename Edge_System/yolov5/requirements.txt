@@ -9,6 +9,7 @@ pillow>=10.3.0
 psutil  # system resources
 PyYAML>=5.3.1
 requests>=2.32.2
+websockets>=14,<17  # phone camera streaming
 scipy>=1.4.1
 ultralytics-thop>=2.2.3  # FLOPs computation
 torch>=1.8.0  # see https://pytorch.org/get-started/locally (recommended)
