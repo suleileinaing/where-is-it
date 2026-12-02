@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError, NotAuthenticated
-from django.db.models import Q, Max
+from django.db.models import Q, Max, Count
 from django.utils import timezone
 from django.shortcuts import render, get_object_or_404, redirect
 
@@ -92,9 +92,20 @@ class BlogImages(viewsets.ModelViewSet):
 
 
 def post_list(request):
-    posts = visible_posts(request.user).filter(
-        published_date__isnull=False
-    ).order_by('-published_date', '-id')
+    records = Post.objects.filter(
+        author=request.user, source_type__in=('cctv', 'phone'),
+        published_date__isnull=False,
+    ) if request.user.is_authenticated else Post.objects.none()
+    summary = records.aggregate(
+        total_count=Count('id'),
+        cctv_count=Count('id', filter=Q(source_type='cctv')),
+        phone_count=Count('id', filter=Q(source_type='phone')),
+        latest_seen=Max('last_seen_at'),
+    )
+    available_classes = PostObject.objects.filter(post__in=records).order_by(
+        'object_class',
+    ).values_list('object_class', flat=True).distinct()
+    posts = records.prefetch_related('sightings').order_by('-last_seen_at', '-id')
     
     selected_class = request.GET.get('object_class', '').strip().lower()
     selected_source = request.GET.get('source_type', '').strip().lower()
@@ -102,6 +113,8 @@ def post_list(request):
         posts = posts.filter(sightings__object_class=selected_class).annotate(
             matched_seen_at=Max('sightings__last_seen_at'),
         ).order_by('-matched_seen_at', '-id')
+    if selected_source not in ('phone', 'cctv'):
+        selected_source = ''
     if selected_source in ('phone', 'cctv'):
         posts = posts.filter(source_type=selected_source)
     start_value = request.GET.get("start", "")
@@ -135,6 +148,8 @@ def post_list(request):
         request,
         'blog/post_list.html',
         {
+            **summary,
+            "available_classes": available_classes,
             "posts": posts,
             "start_date": start_value,
             "end_date": end_value,

@@ -56,7 +56,6 @@ public class MainActivity extends AppCompatActivity {
     private String selectedSource = "cctv";
 
     private final List<PhotoPost> allPosts = new ArrayList<>();
-    private boolean showSavedOnly = false;
     private boolean latestFirst = true;
 
     private long currentUserId = -1;
@@ -88,16 +87,6 @@ public class MainActivity extends AppCompatActivity {
                 new GridLayoutManager(this, 2)
         );
 
-        findViewById(R.id.btnAllPosts).setOnClickListener(v -> {
-            showSavedOnly = false;
-            displayPosts();
-        });
-
-        findViewById(R.id.btnSavedPosts).setOnClickListener(v -> {
-            showSavedOnly = true;
-            displayPosts();
-        });
-
         loadButton.setOnClickListener(v -> {
             if (android.os.Build.VERSION.SDK_INT >= 37
                     && checkSelfPermission(
@@ -113,7 +102,8 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
 
-            String target = readSelectedClass();
+            String target = objectSearch.getText().toString().trim().isEmpty()
+                    ? "" : ObjectClasses.read(objectSearch);
             if (target == null) return;
             selectedClass = target;
             selectedSource = new String[]{"cctv", "phone", ""}[sourceSpinner.getSelectedItemPosition()];
@@ -125,13 +115,6 @@ public class MainActivity extends AppCompatActivity {
                 android.R.layout.simple_dropdown_item_1line,
                 getResources().getStringArray(R.array.object_classes)));
         objectSearch.setOnClickListener(v -> objectSearch.showDropDown());
-        findViewById(R.id.btn_camera).setOnClickListener(v -> {
-            String target = readSelectedClass();
-            if (target == null) return;
-            android.content.Intent intent = new android.content.Intent(this, CameraSearchActivity.class);
-            intent.putExtra("target_class", target);
-            startActivity(intent);
-        });
         sourceSpinner = findViewById(R.id.spinnerSource);
         sourceSpinner.setAdapter(new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_dropdown_item,
@@ -169,6 +152,12 @@ public class MainActivity extends AppCompatActivity {
                     }
                 }
         );
+        findViewById(R.id.backHome).setOnClickListener(v -> finish());
+        String target = getIntent().getStringExtra("target_class");
+        if (target != null) objectSearch.setText(target, false);
+        String source = getIntent().getStringExtra("source_type");
+        sourceSpinner.setSelection("cctv".equals(source) ? 0 : "phone".equals(source) ? 1 : 2);
+        loadButton.post(() -> loadButton.performClick());
     }
     private HttpURLConnection connect(String address)
             throws IOException {
@@ -184,33 +173,6 @@ public class MainActivity extends AppCompatActivity {
             if (!token.isEmpty()) connection.setRequestProperty("Authorization", "Token " + token);
         }
         return connection;
-    }
-
-    private String readSelectedClass() {
-        String value = normalizeClass(objectSearch.getText().toString());
-        for (String item : getResources().getStringArray(R.array.object_classes)) {
-            if (normalizeClass(item).equals(value)) {
-                objectSearch.setError(null);
-                return value;
-            }
-        }
-        objectSearch.setError("지원하는 물건을 선택하거나 입력해 주세요.");
-        return null;
-    }
-
-    private String normalizeClass(String value) {
-        value = value.trim().toLowerCase(java.util.Locale.ROOT);
-        int open = value.lastIndexOf('(');
-        if (open >= 0 && value.endsWith(")")) value = value.substring(open + 1, value.length() - 1);
-        switch (value) {
-            case "병": return "bottle";
-            case "휴대폰": case "핸드폰": case "phone": return "cell phone";
-            case "노트북": return "laptop";
-            case "컵": return "cup";
-            case "책": return "book";
-            case "꽃병": return "vase";
-            default: return value;
-        }
     }
 
     private void downloadImages() {
@@ -335,24 +297,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void displayPosts() {
-        android.content.SharedPreferences savedPosts =
-                getSharedPreferences(
-                        "saved_posts",
-                        MODE_PRIVATE
-                );
-
-        List<PhotoPost> visiblePosts = new ArrayList<>();
-
-        for (PhotoPost post : allPosts) {
-            boolean isSaved = savedPosts.getBoolean(
-                    "post_" + post.id,
-                    false
-            );
-
-            if (!showSavedOnly || isSaved) {
-                visiblePosts.add(post);
-            }
-        }
+        List<PhotoPost> visiblePosts = new ArrayList<>(allPosts);
 
         visiblePosts.sort((first, second) -> {
             int result = postTime(first).compareTo(postTime(second));
@@ -367,28 +312,17 @@ public class MainActivity extends AppCompatActivity {
         recyclerView.setAdapter(
                 new ImageAdapter(
                         visiblePosts,
-                        this::displayPosts,
                         currentUserId,
                         this::deletePost,
                         selectedClass
                 )
         );
 
-        if (showSavedOnly) {
-            textView.setText(
-                    visiblePosts.isEmpty()
-                            ? "저장한 게시물이 없습니다."
-                            : "저장한 게시물: "
-                            + visiblePosts.size() + "개"
-            );
-        } else {
-            textView.setText(
-                    visiblePosts.isEmpty()
-                            ? "발견 기록이 없습니다. 다른 물건이나 입력을 선택해 주세요."
-                            : "발견 기록: "
-                            + visiblePosts.size() + "개"
-            );
-        }
+        textView.setText(
+                visiblePosts.isEmpty()
+                        ? "발견 기록이 없습니다. 다른 물건이나 입력을 선택해 주세요."
+                        : "발견 기록: " + visiblePosts.size() + "개"
+        );
     }
 
     private Instant postTime(PhotoPost post) {
@@ -497,11 +431,6 @@ public class MainActivity extends AppCompatActivity {
                     }
 
                     allPosts.removeIf(item -> item.id == post.id);
-
-                    getSharedPreferences("saved_posts", MODE_PRIVATE)
-                            .edit()
-                            .remove("post_" + post.id)
-                            .apply();
 
                     displayPosts();
                     loadButton.setEnabled(true);

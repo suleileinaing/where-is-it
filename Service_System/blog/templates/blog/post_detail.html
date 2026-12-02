@@ -1,93 +1,87 @@
-{% load static %}
+{% extends 'blog/base.html' %}
 {% load tz %}
-<!doctype html>
-<html lang="ko">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{{ post.title }} | My Photo Blog</title>
-
-    <link rel="stylesheet" href="{% static 'blog/css/style.css' %}" />
-    <link rel="icon" type="image/png" href="{% static 'blog/favicon.png' %}" />
-  </head>
-
-  <body>
-    <header>
-      <h1>My Photo Blog</h1>
-
-      <nav>
-        <a href="{% url 'post_list' %}">← 홈으로 돌아가기</a>
-      </nav>
-    </header>
-
-    <main class="post-detail">
-      <article>
-        <h2>{{ post.title }}</h2>
-
-        <p class="date">
-          {{ post.author }} · {{ post.published_date|timezone:"Asia/Seoul"|date:"Y-m-d H:i" }}
-        </p>
-
-        {% if post.source_type %}
-        <p>입력: {{ post.get_source_type_display }}</p>
-        {% endif %}
-
-        {% if post.image %}
-        {% if objects %}
-        <label>찾을 물건 <select id="object-choice"></select></label>
-        <p id="object-seen"></p>
-        {% endif %}
-        <div style="position:relative; width:100%;">
-          <img id="history-frame" src="{{ post.image.url }}" alt="{{ post.title }}" style="display:block; width:100%; max-width:none; height:auto; margin:0;" />
-          <canvas id="object-overlay" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none;" aria-label="선택한 물건의 위치"></canvas>
-        </div>
-        {% endif %}
-
-        <div class="text">{{ post.text|linebreaks }}</div>
-      </article>
-    </main>
-    {{ objects|json_script:"object-data" }}
-    {{ selected_class|json_script:"selected-class" }}
-    <script>
-      const objects = JSON.parse(document.getElementById('object-data').textContent);
-      const preferred = JSON.parse(document.getElementById('selected-class').textContent);
-      const image = document.getElementById('history-frame');
-      const canvas = document.getElementById('object-overlay');
-      const choice = document.getElementById('object-choice');
-      function drawSelectedObject() {
-        if (!image || !image.complete || !image.naturalWidth || !canvas) return;
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-        const context = canvas.getContext('2d');
-        context.clearRect(0, 0, canvas.width, canvas.height);
-        const selected = choice && objects.find(item => item.object_class === choice.value);
-        if (!selected) return;
-        document.getElementById('object-seen').textContent =
-          '마지막 발견: ' + new Date(selected.last_seen_at).toLocaleString('ko-KR', {timeZone: 'Asia/Seoul'}) +
-          (selected.boxes.length ? '' : ' · 이전 기록: 좌표 정보 없음');
-        context.strokeStyle = '#00c853';
-        context.fillStyle = '#00c853';
-        context.lineWidth = Math.max(2, canvas.width / 300);
-        context.font = Math.max(16, canvas.width / 40) + 'px sans-serif';
-        for (const [x1, y1, x2, y2] of selected.boxes) {
-          context.strokeRect(x1 * canvas.width, y1 * canvas.height,
-                            (x2 - x1) * canvas.width, (y2 - y1) * canvas.height);
-          context.fillText(selected.object_class, x1 * canvas.width,
-                           Math.max(20, y1 * canvas.height - 6));
-        }
-      }
-      if (choice) {
-        for (const item of objects) {
-          const option = document.createElement('option');
-          option.value = item.object_class;
-          option.textContent = item.object_class;
-          choice.appendChild(option);
-        }
-        if (objects.some(item => item.object_class === preferred)) choice.value = preferred;
-        choice.addEventListener('change', drawSelectedObject);
-      }
-      if (image) image.addEventListener('load', drawSelectedObject);
-      drawSelectedObject();
-    </script>
-  </body>
-</html>
+{% block title %}{{ post.title }} · 어딨지?{% endblock %}
+{% block content %}
+<main class="page-shell detail-page">
+  <a class="back-link" href="{% url 'post_list' %}?source_type={{ post.source_type }}&amp;object_class={{ selected_class|urlencode }}"><svg class="icon"><use href="#icon-back"/></svg>발견 기록으로 돌아가기</a>
+  <div class="detail-heading"><div><p class="eyebrow">발견한 장면 · #{{ post.pk }}</p><h1>이 장면에서 발견했어요.</h1></div><span class="source-badge badge-static {% if post.source_type == 'phone' %}badge-phone{% endif %}"><svg class="icon"><use href="{% if post.source_type == 'phone' %}#icon-phone{% else %}#icon-camera{% endif %}"/></svg>{% if post.source_type == 'phone' %}Phone Camera{% elif post.source_type == 'cctv' %}CCTV{% else %}기존 기록{% endif %}</span></div>
+  <div class="detail-layout">
+    <section class="scene-panel" aria-label="발견한 사진">
+      <div class="scene-toolbar"><span><span class="status-dot"></span>발견 당시의 전체 장면</span><span id="object-name" class="selected-object-pill"></span></div>
+      <div class="image-stage">
+        {% if post.image %}<div class="frame-canvas"><img id="history-frame" src="{{ post.image.url }}" alt="{{ post.title }}" /><canvas id="object-overlay" aria-label="선택한 물건의 위치"></canvas></div>{% else %}<p>사진이 없는 기록입니다.</p>{% endif %}
+      </div>
+      <p class="scene-caption"><svg class="icon"><use href="#icon-focus"/></svg>물건을 선택하면 사진 속 위치를 확인할 수 있어요.</p>
+    </section>
+    <aside class="scene-info">
+      <p class="eyebrow">장면 속 물건</p><h2>어떤 물건을 찾나요?</h2>
+      {% if objects %}<label class="field-label" for="object-choice">표시할 물건</label><select id="object-choice" class="object-select"></select><p class="selection-hint">이 장면에서 발견한 물건을 선택하세요.</p>{% endif %}
+      <div class="seen-card"><span class="seen-icon"><svg class="icon"><use href="#icon-clock"/></svg></span><div><span class="field-label">마지막 발견</span><strong id="object-seen">{% if not objects %}{{ post.published_date|timezone:"Asia/Seoul"|date:"Y-m-d H:i:s" }}{% else %}—{% endif %}</strong></div></div>
+      <p id="coordinate-note" class="selection-hint"></p>
+      <dl class="record-properties"><div><dt>입력</dt><dd>{% if post.source_type == 'phone' %}Phone Camera{% elif post.source_type == 'cctv' %}CCTV{% else %}기존 기록{% endif %}</dd></div><div><dt>기록 번호</dt><dd>#{{ post.pk }}</dd></div><div><dt>계정</dt><dd>{{ post.author }}</dd></div></dl>
+      <div class="record-reference"><span class="field-label">기록 이름</span><p>{{ post.title }}</p></div>
+      {% if not post.source_type %}<div class="legacy-note">{{ post.text|linebreaks }}</div>{% endif %}
+      <p class="location-note">마지막으로 보였던 장면이에요.<br />물건의 현재 위치와 다를 수 있어요.</p>
+    </aside>
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}
+{{ objects|json_script:"object-data" }}
+{{ selected_class|json_script:"selected-class" }}
+<script>
+  const objects = JSON.parse(document.getElementById('object-data').textContent);
+  const preferred = JSON.parse(document.getElementById('selected-class').textContent);
+  const image = document.getElementById('history-frame');
+  const canvas = document.getElementById('object-overlay');
+  const choice = document.getElementById('object-choice');
+  function drawSelectedObject() {
+    if (!image || !image.complete || !image.naturalWidth || !canvas) return;
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext('2d');
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    const selected = choice && objects.find(item => item.object_class === choice.value);
+    if (!selected) return;
+    document.getElementById('object-name').textContent = selected.object_class;
+    document.getElementById('object-seen').textContent = new Date(selected.last_seen_at).toLocaleString('ko-KR', {
+      timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    document.getElementById('coordinate-note').textContent = selected.boxes.length ? '' : '이전 기록에는 위치 좌표가 저장되어 있지 않아요.';
+    const url = new URL(window.location.href);
+    url.searchParams.set('object_class', selected.object_class);
+    window.history.replaceState(null, '', url);
+    const fontSize = Math.max(16, canvas.width / 40);
+    context.lineWidth = Math.max(2, canvas.width / 300);
+    context.font = '600 ' + fontSize + 'px sans-serif';
+    for (const [x1, y1, x2, y2] of selected.boxes) {
+      const x = x1 * canvas.width, y = y1 * canvas.height;
+      const w = (x2 - x1) * canvas.width, h = (y2 - y1) * canvas.height;
+      context.fillStyle = 'rgba(46, 220, 143, 0.06)';
+      context.fillRect(x, y, w, h);
+      context.strokeStyle = '#35e898';
+      context.strokeRect(x, y, w, h);
+      const labelWidth = context.measureText(selected.object_class).width + 16;
+      const labelX = Math.max(0, Math.min(x, canvas.width - labelWidth));
+      const labelY = y >= fontSize + 14 ? y - fontSize - 12 : y + 3;
+      context.fillStyle = '#123b2b';
+      context.fillRect(labelX, labelY, labelWidth, fontSize + 10);
+      context.fillStyle = '#ffffff';
+      context.fillText(selected.object_class, labelX + 8, labelY + fontSize + 1);
+    }
+  }
+  if (choice) {
+    for (const item of objects) {
+      const option = document.createElement('option');
+      option.value = item.object_class;
+      option.textContent = item.object_class;
+      choice.appendChild(option);
+    }
+    if (objects.some(item => item.object_class === preferred)) choice.value = preferred;
+    choice.addEventListener('change', drawSelectedObject);
+  }
+  if (image) image.addEventListener('load', drawSelectedObject);
+  drawSelectedObject();
+</script>
+{% endblock %}

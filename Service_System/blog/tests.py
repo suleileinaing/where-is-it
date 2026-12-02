@@ -150,40 +150,38 @@ class PostAPITests(APITestCase):
         self.assertIsNotNone(post.published_date)
         self.assertEqual(str(post), 'Published photo')
         
-    def test_homepage_shows_only_published_posts(self):
-        user = get_user_model().objects.create_user(
-            username='blogreader',
-            password='test-password',
-        )
-
+    def test_homepage_shows_only_own_published_camera_posts(self):
+        user = get_user_model().objects.create_user(username='blogreader', password='test-password')
+        other = get_user_model().objects.create_user(username='otherreader')
         published = Post.objects.create(
-            author=user,
-            title='Published photo',
-            text='Visible description',
-            image='blog_image/test.jpg',
+            author=user, title='Published photo', image='blog_image/test.jpg',
+            source_type='cctv', camera_name='CCTV', last_seen_at=timezone.now(),
             published_date=timezone.now(),
         )
-
-        Post.objects.create(
-            author=user,
-            title='Draft photo',
-            text='Hidden description',
-            image='blog_image/draft.jpg',
-            published_date=None,
-        )
-
+        Post.objects.create(author=user, title='Draft photo', source_type='cctv')
+        Post.objects.create(author=user, title='Old midterm photo', published_date=timezone.now())
+        Post.objects.create(author=other, title='Other camera', source_type='phone', published_date=timezone.now())
+        self.client.force_login(user)
         response = self.client.get('/')
-
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'blog/post_list.html')
-        self.assertEqual(
-            list(response.context['posts']),
-            [published],
-        )
+        self.assertEqual(list(response.context['posts']), [published])
+        self.assertEqual(response.context['cctv_count'], 1)
         self.assertContains(response, 'Published photo')
-        self.assertContains(response, 'Visible description')
         self.assertNotContains(response, 'Draft photo')
-        
+        self.assertNotContains(response, 'Old midterm photo')
+        self.assertNotContains(response, 'Other camera')
+
+    def test_guest_sees_welcome_instead_of_old_photos(self):
+        user = get_user_model().objects.create_user(username='welcomeuser')
+        Post.objects.create(author=user, title='Old midterm photo', published_date=timezone.now())
+        response = self.client.get('/')
+        self.assertContains(response, '내 발견 기록 보기')
+        self.assertNotContains(response, 'Old midterm photo')
+        login = self.client.get('/api-auth/login/')
+        self.assertEqual(login.status_code, 200)
+        self.assertContains(login, 'id_username')
+        self.assertContains(login, '나의 발견 기록')
+
     def test_author_can_delete_own_post(self):
         author = get_user_model().objects.create_user(
             username='delete_author',

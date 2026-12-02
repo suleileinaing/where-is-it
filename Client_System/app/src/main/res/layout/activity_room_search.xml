@@ -1,0 +1,29 @@
+<?xml version="1.0" ?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/roomMain" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="@color/page">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="22dp" android:orientation="vertical">
+        
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="방에서 찾기 · CCTV" android:textSize="12sp" android:textColor="@color/muted"/>
+        
+
+        <TextView android:id="@+id/roomHeading" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textSize="25sp" android:textStyle="bold" android:textColor="@color/navy" android:lineSpacingExtra="4dp"/>
+        
+
+        <TextView android:id="@+id/roomSeen" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="15dp" android:layout_marginBottom="18dp" android:textSize="13sp" android:textColor="@color/navy"/>
+        
+
+        <ImageView android:id="@+id/roomImage" android:layout_width="match_parent" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitCenter" android:background="@drawable/bg_ui_card" android:contentDescription="찾는 물건이 발견된 전체 장면과 위치" android:visibility="gone"/>
+        
+
+        <TextView android:id="@+id/roomCaption" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:layout_marginBottom="14dp" android:textSize="11sp" android:lineSpacingExtra="4dp" android:textColor="@color/muted"/>
+        
+
+        <com.google.android.material.button.MaterialButton android:id="@+id/roomOlder" android:layout_width="match_parent" android:layout_height="50dp" android:layout_marginTop="10dp" android:text="이전 장면 보기" android:textSize="13sp" android:textColor="@color/white" app:backgroundTint="@color/navy" app:cornerRadius="12dp" android:insetTop="0dp" android:insetBottom="0dp" android:visibility="gone"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/roomNewer" android:layout_width="match_parent" android:layout_height="50dp" android:layout_marginTop="10dp" android:text="더 최근 장면 보기" android:textSize="13sp" android:textColor="@color/navy" app:backgroundTint="@color/soft_blue" app:cornerRadius="12dp" android:insetTop="0dp" android:insetBottom="0dp" android:visibility="gone"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/roomCamera" android:layout_width="match_parent" android:layout_height="50dp" android:layout_marginTop="10dp" android:text="카메라로 직접 찾기" android:textSize="13sp" android:textColor="@color/white" app:backgroundTint="@color/navy" app:cornerRadius="12dp" android:insetTop="0dp" android:insetBottom="0dp" android:visibility="gone"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/roomRetry" android:layout_width="match_parent" android:layout_height="50dp" android:layout_marginTop="10dp" android:text="기록 다시 불러오기" android:textSize="13sp" android:textColor="@color/navy" app:backgroundTint="@color/soft_blue" app:cornerRadius="12dp" android:insetTop="0dp" android:insetBottom="0dp" android:visibility="gone"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/roomHome" android:layout_width="match_parent" android:layout_height="50dp" android:layout_marginTop="10dp" android:text="다시 찾기 · 홈으로" android:textSize="13sp" android:textColor="@color/navy" app:backgroundTint="@color/soft_blue" app:cornerRadius="12dp" android:insetTop="0dp" android:insetBottom="0dp" android:visibility="visible"/>
+        
+
+    </LinearLayout>
+</ScrollView>

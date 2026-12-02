@@ -1,29 +1,17 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/cameraMain"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:background="#10213D">
-    <TextView android:id="@+id/cameraTarget"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:padding="16dp" android:textSize="22sp" android:textStyle="bold" android:textColor="#FFFFFF" />
-    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-        <androidx.camera.view.PreviewView android:id="@+id/cameraPreview"
-            android:layout_width="match_parent" android:layout_height="match_parent" />
-        <ImageView android:id="@+id/foundFrame"
-            android:layout_width="match_parent" android:layout_height="match_parent"
-            android:background="#10213D" android:scaleType="fitCenter"
-            android:visibility="gone" android:contentDescription="발견한 물건의 위치" />
+<?xml version="1.0" ?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/cameraMain" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/page">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="카메라로 찾기" android:textSize="12sp" android:textColor="@color/muted"/>
+        <TextView android:id="@+id/cameraTarget" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/navy"/>
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginHorizontal="16dp" android:background="@drawable/bg_ui_card" android:clipToOutline="true">
+        <androidx.camera.view.PreviewView android:id="@+id/cameraPreview" android:layout_width="match_parent" android:layout_height="match_parent"/>
+        <ImageView android:id="@+id/foundFrame" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#142D52" android:scaleType="fitCenter" android:visibility="gone" android:contentDescription="발견한 물건의 위치"/>
     </FrameLayout>
-    <TextView android:id="@+id/cameraStatus"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:padding="12dp" android:textSize="17sp" android:textColor="#FFFFFF"
-        android:text="카메라와 Edge 연결 준비 중..." />
-    <TextView android:id="@+id/cameraLatency"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:padding="12dp" android:textColor="#CADAF4"
-        android:text="프레임 응답 시간: 측정 전" />
-    <Button android:id="@+id/retryCameraSearch"
-        android:layout_width="match_parent" android:layout_height="wrap_content" android:text="다시 찾기" />
-    <Button android:id="@+id/closeCameraSearch"
-        android:layout_width="match_parent" android:layout_height="wrap_content" android:text="기록 화면으로 돌아가기" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+        <TextView android:id="@+id/cameraStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="카메라 연결 준비 중…" android:textColor="@color/navy" android:textSize="14sp" android:textStyle="bold" android:lineSpacingExtra="3dp"/>
+        <TextView android:id="@+id/cameraLatency" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_marginBottom="14dp" android:text="프레임 응답 시간: 측정 전" android:textSize="11sp" android:textColor="@color/muted"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/retryCameraSearch" android:layout_width="match_parent" android:layout_height="52dp" android:text="다시 찾기" android:textSize="13sp" android:textStyle="bold" android:textColor="@color/white" app:backgroundTint="@color/navy" app:cornerRadius="12dp" android:insetTop="0dp" android:insetBottom="0dp"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/closeCameraSearch" android:layout_width="match_parent" android:layout_height="52dp" android:text="발견 기록으로 돌아가기" android:textSize="13sp" android:textStyle="bold" android:textColor="@color/navy" app:backgroundTint="@color/soft_blue" app:cornerRadius="12dp" android:insetTop="0dp" android:insetBottom="0dp" android:layout_marginTop="8dp"/>
+    </LinearLayout>
 </LinearLayout>

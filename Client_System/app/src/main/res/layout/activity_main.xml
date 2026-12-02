@@ -1,121 +1,24 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/main"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="16dp">
-
-    <TextView
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="어딨지?" android:textSize="28sp" android:textStyle="bold"
-        android:textColor="#142B55" android:padding="12dp" />
-    <AutoCompleteTextView
-        android:id="@+id/objectSearch"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:minHeight="48dp" android:padding="12dp"
-        android:hint="찾을 물건 선택 또는 입력 (예: 병, 휴대폰)"
-        android:inputType="text" android:singleLine="true" android:completionThreshold="0" />
-    <Spinner
-        android:id="@+id/spinnerSource"
-        android:layout_width="match_parent" android:layout_height="48dp"
-        android:contentDescription="CCTV 또는 Phone Camera 기록 선택" />
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btn_camera"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="카메라로 찾기" android:textColor="#FFFFFF"
-        app:backgroundTint="#142B55" app:cornerRadius="12dp" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_load"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginEnd="4dp"
-            android:text="발견 기록 검색"
-            android:textColor="#000000"
-            app:backgroundTint="#4D07A9F2"
-            app:cornerRadius="12dp"
-            app:strokeColor="#000000"
-            app:strokeWidth="1dp" />
-
-
+<?xml version="1.0" ?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/main" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/page">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="22dp" android:paddingTop="14dp" android:paddingBottom="8dp">
+        <TextView android:id="@+id/backHome" android:layout_width="wrap_content" android:layout_height="48dp" android:gravity="center_vertical" android:text="← 홈으로" android:textColor="@color/muted" android:textSize="13sp" android:clickable="true" android:focusable="true" android:background="?attr/selectableItemBackground"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="발견 기록" android:textSize="28sp" android:textColor="@color/navy" android:textStyle="bold"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="찾는 물건, 마지막 장면에서." android:textSize="12sp" android:textColor="@color/muted" android:layout_marginTop="3dp"/>
     </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnAllPosts"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="전체"
-            android:textColor="#000000"
-            app:backgroundTint="#4D07A9F2"
-            app:cornerRadius="12dp"
-            app:strokeColor="#000000"
-            app:strokeWidth="1dp"
-            android:layout_marginEnd="4dp"/>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnSavedPosts"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="♥ 저장한 게시물"
-            android:textColor="#000000"
-            app:backgroundTint="#4D07A9F2"
-            app:cornerRadius="12dp"
-            app:strokeColor="#000000"
-            app:strokeWidth="1dp"/>
-
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginHorizontal="20dp" android:layout_marginTop="12dp" android:padding="16dp" android:background="@drawable/bg_ui_card">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="어떤 물건을 찾고 있나요?" android:textSize="17sp" android:textColor="@color/navy" android:textStyle="bold"/>
+        <AutoCompleteTextView android:id="@+id/objectSearch" android:layout_width="match_parent" android:layout_height="50dp" android:layout_marginTop="12dp" android:paddingHorizontal="13dp" android:background="@drawable/bg_ui_field" android:hint="물건 필터 · 비워두면 전체" android:textSize="13sp" android:textColor="@color/navy" android:textColorHint="@color/muted" android:inputType="text" android:singleLine="true" android:completionThreshold="0"/>
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#EDF1F6" android:layout_marginVertical="14dp"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="마지막으로 보였던 장면 찾기" android:textSize="12sp" android:textColor="@color/muted"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="8dp">
+            <Spinner android:id="@+id/spinnerSource" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" android:background="@drawable/bg_ui_field" android:contentDescription="기록 입력 선택"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/btn_load" android:layout_width="120dp" android:layout_height="48dp" android:layout_marginStart="10dp" android:text="기록 찾기" android:textSize="13sp" android:textColor="@color/navy" app:backgroundTint="@color/soft_blue" app:cornerRadius="12dp" android:insetTop="0dp" android:insetBottom="0dp"/>
+        </LinearLayout>
     </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
-
-        <TextView
-            android:id="@+id/textView"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:textSize="14sp"
-            android:text="물건과 입력을 선택하고 기록 검색을 눌러 주세요." />
-
-        <Spinner
-            android:id="@+id/spinnerSort"
-            android:layout_width="100dp"
-            android:layout_height="48dp"
-            android:paddingStart="0dp"
-            android:paddingEnd="0dp"
-            android:spinnerMode="dropdown"
-            android:contentDescription="Post display order" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="발견 기록" android:textSize="17sp" android:textStyle="bold" android:textColor="@color/navy" android:layout_marginHorizontal="22dp" android:layout_marginTop="20dp"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="22dp" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/textView" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="물건과 입력을 선택하고 기록을 찾아보세요." android:textSize="11sp" android:textColor="@color/muted" android:paddingVertical="8dp"/>
+        <Spinner android:id="@+id/spinnerSort" android:layout_width="90dp" android:layout_height="48dp" android:contentDescription="기록 정렬"/>
     </LinearLayout>
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recyclerView"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
-
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/recyclerView" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:paddingHorizontal="14dp" android:paddingBottom="12dp" android:clipToPadding="false"/>
 </LinearLayout>

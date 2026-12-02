@@ -18,7 +18,6 @@ import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.widget.Button;
 
 import android.app.Dialog;
@@ -36,18 +35,15 @@ public class ImageAdapter
 
     private final List<PhotoPost> imageList;
 
-    private final Runnable onDetailClosed;
 
     private final Consumer<PhotoPost> onDeleteRequested;
     public ImageAdapter(
             List<PhotoPost> imageList,
-            Runnable onDetailClosed,
             long currentUserId,
             Consumer<PhotoPost> onDeleteRequested,
             String selectedClass
     ) {
         this.imageList = imageList;
-        this.onDetailClosed = onDetailClosed;
         this.currentUserId = currentUserId;
         this.selectedClass = selectedClass;
         this.onDeleteRequested = onDeleteRequested;
@@ -73,7 +69,8 @@ public class ImageAdapter
         PhotoPost post = imageList.get(position);
 
         holder.imageView.setImageBitmap(post.highlightedImage(selectedClass));
-        holder.caption.setText(post.sourceLabel() + " · " + post.formattedSeenAt(selectedClass));
+        holder.caption.setText(post.sourceLabel() + " · 기록 #" + post.id
+                + "\n" + post.formattedSeenAt(selectedClass));
 
         holder.imageView.setOnClickListener(v -> {
             View detail = LayoutInflater.from(v.getContext())
@@ -132,36 +129,6 @@ public class ImageAdapter
                     showZoom(imageView.getContext(), (Bitmap) image.getTag())
             );
 
-            SharedPreferences savedPosts =
-                    v.getContext().getSharedPreferences(
-                            "saved_posts",
-                            Context.MODE_PRIVATE
-                    );
-
-            String savedKey = "post_" + post.id;
-
-            Button favoriteButton = detail.findViewById(
-                    R.id.btnFavorite
-            );
-
-            favoriteButton.setText(
-                    savedPosts.getBoolean(savedKey, false)
-                            ? "♥" : "♡"
-            );
-
-            favoriteButton.setOnClickListener(favoriteView -> {
-                boolean newSavedState =
-                        !savedPosts.getBoolean(savedKey, false);
-
-                savedPosts.edit()
-                        .putBoolean(savedKey, newSavedState)
-                        .apply();
-
-                favoriteButton.setText(
-                        newSavedState ? "♥" : "♡"
-                );
-            });
-
             AlertDialog dialog =
                     new AlertDialog.Builder(v.getContext())
                             .setView(detail)
@@ -173,12 +140,6 @@ public class ImageAdapter
                     );
 
             dialog.setCanceledOnTouchOutside(true);
-            dialog.setOnDismissListener(ignored -> {
-                if (onDetailClosed != null) {
-                    onDetailClosed.run();
-                }
-            });
-
             deleteButton.setOnClickListener(deleteView -> {
                 new AlertDialog.Builder(v.getContext())
                         .setTitle("게시물 삭제")

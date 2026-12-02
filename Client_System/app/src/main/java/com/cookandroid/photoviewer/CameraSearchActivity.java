@@ -103,7 +103,11 @@ public class CameraSearchActivity extends AppCompatActivity {
         latency = findViewById(R.id.cameraLatency);
         ((TextView) findViewById(R.id.cameraTarget)).setText("찾는 물건: " + target);
         findViewById(R.id.retryCameraSearch).setOnClickListener(v -> requestCameraAccess());
-        findViewById(R.id.closeCameraSearch).setOnClickListener(v -> finish());
+        findViewById(R.id.closeCameraSearch).setOnClickListener(v -> {
+            startActivity(new android.content.Intent(this, MainActivity.class)
+                    .putExtra("target_class", target).putExtra("source_type", "phone"));
+            finish();
+        });
         requestCameraAccess();
     }
 
