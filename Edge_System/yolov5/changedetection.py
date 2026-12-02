@@ -57,39 +57,6 @@ class ChangeDetection:
         self.result_prev = detected_current[:]
 
         if appeared:
-            person_detected = any(
-                detected_current[i] == 1 and names[i] == "person"
-                for i in range(len(detected_current))
-            )
-            if person_detected:
-                window = "Confirm person photo upload"
-                preview = image.copy()
-                cv2.putText(
-                    preview,
-                    "Y: Upload | N or Esc: Skip",
-                    (20, 45),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    1,
-                    (0, 255, 255),
-                    2,
-                )
-                cv2.imshow(window, preview)
-
-                try:
-                    while True:
-                        key = cv2.waitKey(50) & 0xFF
-                        if cv2.getWindowProperty(window, cv2.WND_PROP_VISIBLE) < 1:
-                            print("Upload skipped by user.")
-                            return
-                        if key in (ord("y"), ord("Y")):
-                            break
-                        if key in (ord("n"), ord("N"), 27):
-                            print("Upload skipped by user.")
-                            return
-                finally:
-                    if cv2.getWindowProperty(window, cv2.WND_PROP_VISIBLE) >= 1:
-                        cv2.destroyWindow(window)
-                
             self.title = appeared[-1]
             self.text = ", ".join(appeared)
 
