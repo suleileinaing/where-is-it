@@ -58,6 +58,9 @@ public class CameraSearchActivity extends AppCompatActivity {
     private ImageView foundFrame;
     private TextView status;
     private TextView latency;
+    private TextView qualityHint;
+    private FrameQuality.State qualityCandidate = FrameQuality.State.GOOD;
+    private int qualitySamples;
     private String target;
     private ProcessCameraProvider cameraProvider;
     private final ExecutorService cameraExecutor = Executors.newSingleThreadExecutor();
@@ -101,6 +104,7 @@ public class CameraSearchActivity extends AppCompatActivity {
         foundFrame = findViewById(R.id.foundFrame);
         status = findViewById(R.id.cameraStatus);
         latency = findViewById(R.id.cameraLatency);
+        qualityHint = findViewById(R.id.cameraQualityHint);
         ((TextView) findViewById(R.id.cameraTarget)).setText("찾는 물건: " + target);
         findViewById(R.id.retryCameraSearch).setOnClickListener(v -> requestCameraAccess());
         findViewById(R.id.closeCameraSearch).setOnClickListener(v -> {
@@ -131,6 +135,9 @@ public class CameraSearchActivity extends AppCompatActivity {
         lastSentAt = 0;
         totalRtt = 0;
         samples = 0;
+        qualitySamples = 0;
+        qualityCandidate = FrameQuality.State.GOOD;
+        qualityHint.setVisibility(View.GONE);
         foundFrame.setImageDrawable(null);
         foundFrame.setVisibility(View.GONE);
         preview.setVisibility(View.VISIBLE);
@@ -181,6 +188,7 @@ public class CameraSearchActivity extends AppCompatActivity {
                                     if (result.getBoolean("found")) {
                                         found = true;
                                         ready = false;
+                                        qualityHint.setVisibility(View.GONE);
                                         PhotoPost post = new PhotoPost(0, 0, "", "", "", "", inFlightFrame,
                                                 "phone", "", result.getJSONArray("objects"));
                                         if (cameraProvider != null) cameraProvider.unbindAll();
@@ -280,6 +288,7 @@ public class CameraSearchActivity extends AppCompatActivity {
             float scale = Math.min(1f, 640f / Math.max(frame.getWidth(), frame.getHeight()));
             frame = Bitmap.createScaledBitmap(frame, Math.max(1, Math.round(frame.getWidth() * scale)),
                     Math.max(1, Math.round(frame.getHeight() * scale)), true);
+            checkFrameQuality(frame, session);
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             if (!frame.compress(Bitmap.CompressFormat.JPEG, 75, bytes)) throw new IllegalStateException("JPEG 변환 실패");
             byte[] jpeg = bytes.toByteArray();
@@ -303,6 +312,33 @@ public class CameraSearchActivity extends AppCompatActivity {
         } finally {
             image.close();
         }
+    }
+
+    private void checkFrameQuality(Bitmap frame, int session) {
+        float scale = 160f / Math.max(frame.getWidth(), frame.getHeight());
+        Bitmap small = Bitmap.createScaledBitmap(frame, Math.max(3, Math.round(frame.getWidth() * scale)),
+                Math.max(3, Math.round(frame.getHeight() * scale)), true);
+        int width = small.getWidth();
+        int height = small.getHeight();
+        int[] pixels = new int[width * height];
+        small.getPixels(pixels, 0, width, 0, 0, width, height);
+        if (small != frame) small.recycle();
+        FrameQuality.State quality = FrameQuality.analyze(pixels, width, height);
+        runOnUiThread(() -> {
+            if (session != sessionId || stopped || found) return;
+            qualitySamples = quality == qualityCandidate ? qualitySamples + 1 : 1;
+            qualityCandidate = quality;
+            // Require three consecutive samples to avoid a flickering warning.
+            if (qualitySamples < 3) return;
+            if (quality == FrameQuality.State.GOOD) {
+                qualityHint.setVisibility(View.GONE);
+            } else {
+                qualityHint.setText(quality == FrameQuality.State.DARK
+                        ? "화면이 너무 어두워요. 불을 켜거나 밝은 곳을 비춰 주세요."
+                        : "초점이 흐리거나 화면에 특징이 적어요. 물건을 가까이 비추고 카메라를 고정해 주세요.");
+                qualityHint.setVisibility(View.VISIBLE);
+            }
+        });
     }
 
     private void notifyFound() {
@@ -330,6 +366,7 @@ public class CameraSearchActivity extends AppCompatActivity {
     protected void onPause() {
         super.onPause();
         stopConnection();
+        if (qualityHint != null) qualityHint.setVisibility(View.GONE);
         if (!found && status != null) status.setText("검색 중단 · 다시 찾기를 눌러 주세요.");
     }
 

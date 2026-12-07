@@ -61,7 +61,7 @@
     <div class="empty-state"><span class="empty-icon"><svg class="icon"><use href="#icon-search"/></svg></span><h2>{% if selected_class or start_date or end_date %}조건에 맞는 기록을 찾지 못했어요{% else %}아직 남겨진 장면이 없어요{% endif %}</h2><p>{% if selected_class or start_date or end_date %}물건 이름이나 기간을 바꿔서 다시 찾아보세요.{% else %}CCTV에서 발견하거나 휴대폰 카메라로 찾은 물건이 여기에 모여요.{% endif %}</p>{% if selected_class or start_date or end_date %}<a class="button button-secondary" href="?source_type={{ selected_source }}">전체 기록 보기</a>{% endif %}</div>
     {% endfor %}
   </section>
-  <p class="history-note">물건별로 CCTV와 Phone 각각 최근 3건의 기록을 확인할 수 있어요.</p>
+  <p class="history-note">물건별로 CCTV와 Phone 각각 최근 10건의 기록을 확인할 수 있어요.</p>
 </main>
 {% else %}
 <main class="page-shell welcome-page">

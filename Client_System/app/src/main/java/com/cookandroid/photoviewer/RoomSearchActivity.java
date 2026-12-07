@@ -49,13 +49,7 @@ public class RoomSearchActivity extends AppCompatActivity {
         });
         target = getIntent().getStringExtra("target_class");
         if (target == null || target.isEmpty()) { finish(); return; }
-        label = target;
-        for (String item : getResources().getStringArray(R.array.object_classes)) {
-            if (item.endsWith("(" + target + ")")) {
-                label = item.substring(0, item.lastIndexOf('(')).trim();
-                break;
-            }
-        }
+        label = ObjectClasses.label(this, target);
         heading = findViewById(R.id.roomHeading);
         seen = findViewById(R.id.roomSeen);
         caption = findViewById(R.id.roomCaption);
@@ -95,8 +89,8 @@ public class RoomSearchActivity extends AppCompatActivity {
                 JSONArray records = new JSONArray(readJson(BuildConfig.PHOTO_BASE_URL
                         + "/api_root/Post/?source_type=cctv&object_class=" + Uri.encode(target)));
                 List<PhotoPost> loaded = new ArrayList<>();
-                // The API orders by this class's last-seen time; only its retained three scenes are needed.
-                for (int i = 0; i < records.length() && loaded.size() < 3; i++) {
+                // The API returns this class's retained scenes, newest first.
+                for (int i = 0; i < records.length(); i++) {
                     JSONObject post = records.getJSONObject(i);
                     if (!"cctv".equals(post.optString("source_type"))) continue;
                     String address = post.optString("image");

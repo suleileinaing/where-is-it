@@ -1,4 +1,30 @@
 <resources>
+    <string-array name="common_object_classes">
+        <item>휴대폰 (cell phone)</item>
+        <item>병 (bottle)</item>
+        <item>컵 (cup)</item>
+        <item>노트북 (laptop)</item>
+        <item>책 (book)</item>
+        <item>마우스 (mouse)</item>
+        <item>리모컨 (remote)</item>
+        <item>키보드 (keyboard)</item>
+        <item>백팩 (backpack)</item>
+        <item>핸드백 (handbag)</item>
+        <item>우산 (umbrella)</item>
+        <item>여행 가방 (suitcase)</item>
+        <item>시계 (clock)</item>
+        <item>가위 (scissors)</item>
+        <item>꽃병 (vase)</item>
+        <item>와인잔 (wine glass)</item>
+        <item>그릇 (bowl)</item>
+        <item>포크 (fork)</item>
+        <item>칼 (knife)</item>
+        <item>숟가락 (spoon)</item>
+        <item>곰 인형 (teddy bear)</item>
+        <item>헤어드라이어 (hair drier)</item>
+        <item>칫솔 (toothbrush)</item>
+        <item>공 (sports ball)</item>
+    </string-array>
     <string-array name="object_classes">
         <item>person</item>
         <item>bicycle</item>

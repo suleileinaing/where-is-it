@@ -6,6 +6,20 @@
         <View android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" android:minHeight="30dp"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="어떤 물건을 찾고 있나요?" android:textSize="29sp" android:textStyle="bold" android:textColor="@color/navy" android:lineSpacingExtra="4dp"/>
         <AutoCompleteTextView android:id="@+id/homeObjectSearch" android:layout_width="match_parent" android:layout_height="58dp" android:layout_marginTop="24dp" android:background="@drawable/bg_ui_field" android:paddingHorizontal="16dp" android:hint="물건 선택 또는 입력 · 예: 병, 휴대폰" android:textSize="14sp" android:textColor="@color/navy" android:textColorHint="@color/muted" android:inputType="text" android:singleLine="true" android:completionThreshold="0"/>
+        <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/showAllObjects" android:layout_width="wrap_content" android:layout_height="48dp" android:text="전체 80종 보기" android:textSize="12sp" android:textColor="@color/muted"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="빠른 선택" android:textSize="12sp" android:textColor="@color/muted"/>
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none">
+            <com.google.android.material.chip.ChipGroup android:id="@+id/quickTargets" android:layout_width="wrap_content" android:layout_height="wrap_content" app:singleLine="true"/>
+        </HorizontalScrollView>
+        <LinearLayout android:id="@+id/recentSearchesSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" android:layout_marginTop="4dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="이 기기의 최근 검색" android:textSize="12sp" android:textColor="@color/muted"/>
+                <TextView android:id="@+id/clearRecentSearches" android:layout_width="wrap_content" android:layout_height="48dp" android:minWidth="48dp" android:gravity="center" android:text="지우기" android:textSize="12sp" android:textColor="@color/muted" android:clickable="true" android:focusable="true" android:background="?attr/selectableItemBackground"/>
+            </LinearLayout>
+            <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none">
+                <com.google.android.material.chip.ChipGroup android:id="@+id/recentTargets" android:layout_width="wrap_content" android:layout_height="wrap_content" app:singleLine="true"/>
+            </HorizontalScrollView>
+        </LinearLayout>
         <com.google.android.material.button.MaterialButton android:id="@+id/homeCamera" android:layout_width="match_parent" android:layout_height="58dp" android:layout_marginTop="22dp" android:text="카메라로 찾기" android:textStyle="bold" android:textSize="15sp" android:textColor="@color/white" app:backgroundTint="@color/navy" app:cornerRadius="14dp" android:insetTop="0dp" android:insetBottom="0dp"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="지금 카메라로 주변을 살펴보세요." android:gravity="center" android:textColor="@color/muted" android:textSize="11sp" android:layout_marginTop="8dp"/>
         <com.google.android.material.button.MaterialButton android:id="@+id/homeRoom" android:layout_width="match_parent" android:layout_height="58dp" android:layout_marginTop="20dp" android:text="방에서 찾기" android:textStyle="bold" android:textSize="15sp" android:textColor="@color/navy" app:backgroundTint="@color/soft_blue" app:cornerRadius="14dp" android:insetTop="0dp" android:insetBottom="0dp"/>

@@ -30,6 +30,7 @@ def visible_posts(user):
 
 
 class BlogImages(viewsets.ModelViewSet):
+    history_limit = 10
     queryset = Post.objects.all()
     serializer_class = PostSerializer
     permission_classes = [IsAuthenticatedOrReadOnly, IsAuthorOrReadOnly]
@@ -63,7 +64,7 @@ class BlogImages(viewsets.ModelViewSet):
                         post__author=self.request.user, object_class=sighting.object_class,
                         post__source_type=record.source_type,
                     ).order_by('-last_seen_at', '-id')
-                    old_ids = list(history.values_list('id', flat=True)[3:])
+                    old_ids = list(history.values_list('id', flat=True)[self.history_limit:])
                     PostObject.objects.filter(id__in=old_ids).delete()
                 # A shared frame survives until no retained class references it.
                 Post.objects.filter(author=self.request.user).exclude(source_type='').filter(

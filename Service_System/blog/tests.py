@@ -73,20 +73,7 @@ class PostAPITests(APITestCase):
         self.assertIn('title', response.data)
         self.assertIn('image', response.data)
         self.assertEqual(Post.objects.count(), 0)
-        response = self.client.post(
-            '/api_root/Post/',
-            {},
-            format='multipart',
-        )
 
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_400_BAD_REQUEST,
-        )
-        self.assertIn('title', response.data)
-        self.assertIn('image', response.data)
-        self.assertEqual(Post.objects.count(), 0)
-        
     def test_create_post_with_image(self):
         user = get_user_model().objects.create_user(
             username='uploader',
@@ -565,26 +552,26 @@ class SharedFrameHistoryTests(APITestCase):
         from pathlib import Path
         first = self.upload().data['id']
         image = Path(Post.objects.get(pk=first).image.path)
-        for minute in [1, 2, 3]:
+        for minute in range(1, 11):
             self.assertEqual(self.upload(classes=('bottle',), minute=minute).status_code, 201)
-        self.assertEqual(PostObject.objects.filter(object_class='bottle').count(), 3)
+        self.assertEqual(PostObject.objects.filter(object_class='bottle').count(), 10)
         self.assertFalse(PostObject.objects.filter(post_id=first, object_class='bottle').exists())
         self.assertTrue(PostObject.objects.filter(post_id=first, object_class='vase').exists())
         self.assertTrue(image.exists())
-        for minute in [4, 5, 6]:
+        for minute in range(11, 21):
             self.assertEqual(self.upload(classes=('vase',), minute=minute).status_code, 201)
         self.assertFalse(Post.objects.filter(pk=first).exists())
         self.assertFalse(image.exists())
-        self.assertEqual(PostObject.objects.filter(object_class='vase').count(), 3)
+        self.assertEqual(PostObject.objects.filter(object_class='vase').count(), 10)
 
     def test_sources_and_accounts_are_independent(self):
         for source in ['cctv', 'phone']:
-            for minute in [1, 4, 2, 3]:
+            for minute in [1, 11, 2, 10, 3, 9, 4, 8, 5, 7, 6]:
                 self.assertEqual(self.upload(classes=('bottle',), source=source, minute=minute).status_code, 201)
             response = self.client.get('/api_root/Post/', {'source_type': source, 'object_class': 'bottle'})
-            self.assertEqual(len(response.data), 3)
+            self.assertEqual(len(response.data), 10)
             self.assertEqual([row['objects'][0]['last_seen_at'] for row in response.data], [
-                '2026-12-02T12:04:00Z', '2026-12-02T12:03:00Z', '2026-12-02T12:02:00Z',
+                f'2026-12-02T12:{minute:02d}:00Z' for minute in range(11, 1, -1)
             ])
         self.client.force_authenticate(self.other)
         self.assertEqual(self.client.get('/api_root/Post/').data, [])

@@ -111,10 +111,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         objectSearch = findViewById(R.id.objectSearch);
-        objectSearch.setAdapter(new ArrayAdapter<>(this,
-                android.R.layout.simple_dropdown_item_1line,
-                getResources().getStringArray(R.array.object_classes)));
-        objectSearch.setOnClickListener(v -> objectSearch.showDropDown());
+        ObjectClasses.bind(objectSearch, findViewById(R.id.showAllObjects));
         sourceSpinner = findViewById(R.id.spinnerSource);
         sourceSpinner.setAdapter(new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_dropdown_item,
