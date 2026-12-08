@@ -660,3 +660,88 @@ class SharedFrameHistoryTests(APITestCase):
             'last_seen_at': '2026-12-02T12:02:00Z', 'object_classes': ['vase'],
         }, format='json').status_code, 200)
         self.assertEqual(PostObject.objects.get(post_id=first, object_class='vase').last_seen_at.minute, 5)
+
+
+class DemoViewerTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        from .permissions import DEMO_VIEWER_PREFIX
+        User = get_user_model()
+        self.owner = User.objects.create_user(username='demo_owner')
+        self.other = User.objects.create_user(username='unrelated_owner')
+        self.viewer = User.objects.create_user(username='prof_viewer', password='viewer-test-password')
+        self.viewer.groups.add(Group.objects.create(name=f'{DEMO_VIEWER_PREFIX}{self.owner.pk}'))
+        self.post = Post.objects.create(
+            author=self.owner, title='5959 demo bottle', source_type='cctv',
+            published_date=timezone.now(), image='blog_image/demo.jpg',
+        )
+        PostObject.objects.create(
+            post=self.post, object_class='bottle', last_seen_at=timezone.now(), boxes=[[.1, .1, .2, .3]],
+        )
+        self.hidden = [
+            Post.objects.create(author=self.other, title='Other owner', source_type='cctv', published_date=timezone.now()),
+            Post.objects.create(author=self.owner, title='Unpublished demo', source_type='cctv'),
+            Post.objects.create(author=self.owner, title='Legacy private post', published_date=timezone.now()),
+        ]
+
+    def test_viewer_can_read_only_published_camera_records_of_assigned_owner(self):
+        self.client.force_authenticate(user=self.viewer)
+        for url in ['/api_root/Post/', '/api_root/Post/?object_class=bottle&source_type=cctv']:
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual([row['id'] for row in response.json()], [self.post.pk])
+        self.assertEqual(self.client.get(f'/api_root/Post/{self.post.pk}/').status_code, 200)
+        for hidden in self.hidden:
+            self.assertEqual(self.client.get(f'/api_root/Post/{hidden.pk}/').status_code, 404)
+
+    def test_viewer_cannot_write_through_any_post_api_including_seen(self):
+        self.client.force_authenticate(user=self.viewer)
+        detail = f'/api_root/Post/{self.post.pk}/'
+        for method, url, data in [
+            ('post', '/api_root/Post/', {}), ('put', detail, {'title': 'changed'}),
+            ('patch', detail, {'title': 'changed'}), ('delete', detail, {}),
+            ('patch', detail + 'seen/', {'last_seen_at': timezone.now().isoformat(), 'object_classes': ['bottle']}),
+        ]:
+            with self.subTest(method=method, url=url):
+                self.assertEqual(getattr(self.client, method)(url, data, format='json').status_code, 403)
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.title, '5959 demo bottle')
+
+    def test_web_viewer_can_browse_but_cannot_open_or_submit_write_forms(self):
+        self.client.force_login(self.viewer)
+        response = self.client.get('/')
+        self.assertContains(response, '5959 demo bottle')
+        self.assertContains(response, '읽기 전용')
+        for hidden in self.hidden:
+            self.assertNotContains(response, hidden.title)
+            self.assertEqual(self.client.get(f'/post/{hidden.pk}/').status_code, 404)
+        self.assertEqual(self.client.get(f'/post/{self.post.pk}/').status_code, 200)
+        for method in ['get', 'post']:
+            for url in ['/post/new/', f'/post/{self.post.pk}/edit/']:
+                self.assertEqual(getattr(self.client, method)(url).status_code, 403)
+        self.assertEqual(self.client.get('/admin/').status_code, 302)
+        self.assertFalse(self.viewer.is_staff)
+        self.assertFalse(self.viewer.is_superuser)
+
+    def test_regular_owner_does_not_gain_access_to_other_records(self):
+        self.client.force_authenticate(user=self.other)
+        self.assertEqual(self.client.get(f'/api_root/Post/{self.post.pk}/').status_code, 404)
+        self.client.force_authenticate(user=self.owner)
+        self.assertEqual(self.client.delete(f'/api_root/Post/{self.post.pk}/').status_code, 204)
+
+    def test_setup_command_creates_viewer_without_changing_existing_accounts(self):
+        from django.core.management import call_command, CommandError
+        from unittest.mock import patch
+        from io import StringIO
+        password = 'test-only-grading-P4ssword!'
+        output = StringIO()
+        with patch('blog.management.commands.create_demo_viewer.getpass', side_effect=[password, password]):
+            call_command('create_demo_viewer', self.owner.username, 'new_grading_viewer', stdout=output)
+        user = get_user_model().objects.get(username='new_grading_viewer')
+        self.assertTrue(user.check_password(password))
+        self.assertFalse(user.is_staff or user.is_superuser)
+        self.assertNotIn(password, output.getvalue())
+        from .permissions import demo_owner_id
+        self.assertEqual(demo_owner_id(user), self.owner.pk)
+        with self.assertRaises(CommandError):
+            call_command('create_demo_viewer', self.owner.username, self.owner.username, stdout=output)

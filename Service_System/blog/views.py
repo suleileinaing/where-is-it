@@ -12,7 +12,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from .forms import PostForm
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
-from .permissions import IsAuthorOrReadOnly
+from .permissions import IsAuthorOrReadOnly, demo_owner_id
 
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -24,6 +24,11 @@ from zoneinfo import ZoneInfo
 from django.db.models.functions import TruncDate
 from django.utils.dateparse import parse_date
 def visible_posts(user):
+    owner_id = demo_owner_id(user)
+    if owner_id is not None:
+        return Post.objects.filter(
+            author_id=owner_id, source_type__in=('cctv', 'phone'), published_date__isnull=False,
+        )
     if user.is_authenticated:
         return Post.objects.filter(Q(source_type='') | Q(author=user))
     return Post.objects.filter(source_type='')
@@ -42,7 +47,7 @@ class BlogImages(viewsets.ModelViewSet):
         if object_class or source_type:
             if not self.request.user.is_authenticated:
                 raise NotAuthenticated()
-            records = records.filter(author=self.request.user).exclude(source_type='')
+            records = records.exclude(source_type='')
         if object_class:
             records = records.filter(sightings__object_class=object_class).annotate(
                 matched_seen_at=Max('sightings__last_seen_at'),
@@ -93,8 +98,8 @@ class BlogImages(viewsets.ModelViewSet):
 
 
 def post_list(request):
-    records = Post.objects.filter(
-        author=request.user, source_type__in=('cctv', 'phone'),
+    records = visible_posts(request.user).filter(
+        source_type__in=('cctv', 'phone'),
         published_date__isnull=False,
     ) if request.user.is_authenticated else Post.objects.none()
     summary = records.aggregate(
@@ -157,6 +162,7 @@ def post_list(request):
             "date_error": date_error,
             "selected_class": selected_class,
             "selected_source": selected_source,
+            "demo_readonly": demo_owner_id(request.user) is not None,
         },
     )
     
@@ -178,6 +184,8 @@ def post_detail(request, pk):
     
 @login_required(login_url='/api-auth/login/')
 def post_new(request):
+    if demo_owner_id(request.user) is not None:
+        raise PermissionDenied('This demo account is read-only.')
     if request.method == 'POST':
         form = PostForm(request.POST, request.FILES)
 
@@ -207,6 +215,8 @@ def current_user(request):
     
 @login_required(login_url='/api-auth/login/')
 def post_edit(request, pk):
+    if demo_owner_id(request.user) is not None:
+        raise PermissionDenied('This demo account is read-only.')
     post = get_object_or_404(Post, pk=pk)
 
     if post.author_id != request.user.pk:

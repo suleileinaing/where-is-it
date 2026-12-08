@@ -4,6 +4,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Bundle;
 import android.widget.Button;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -48,7 +49,12 @@ public class MainActivity extends AppCompatActivity {
 
     private TextView textView;
     private Button loadButton;
+    private Button showAllButton;
+    private boolean hasSearched;
+    private boolean pendingShowAll;
     private RecyclerView recyclerView;
+    private ProgressBar historyLoading;
+    private boolean loadingRecords;
 
     private android.widget.AutoCompleteTextView objectSearch;
     private Spinner sourceSpinner;
@@ -81,34 +87,16 @@ public class MainActivity extends AppCompatActivity {
 
         textView = findViewById(R.id.textView);
         loadButton = findViewById(R.id.btn_load);
+        showAllButton = findViewById(R.id.showAllRecords);
         recyclerView = findViewById(R.id.recyclerView);
+        historyLoading = findViewById(R.id.historyLoading);
 
         recyclerView.setLayoutManager(
                 new GridLayoutManager(this, 2)
         );
 
-        loadButton.setOnClickListener(v -> {
-            if (android.os.Build.VERSION.SDK_INT >= 37
-                    && checkSelfPermission(
-                    "android.permission.ACCESS_LOCAL_NETWORK"
-            ) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-
-                requestPermissions(
-                        new String[]{
-                                "android.permission.ACCESS_LOCAL_NETWORK"
-                        },
-                        100
-                );
-                return;
-            }
-
-            String target = objectSearch.getText().toString().trim().isEmpty()
-                    ? "" : ObjectClasses.read(objectSearch);
-            if (target == null) return;
-            selectedClass = target;
-            selectedSource = new String[]{"cctv", "phone", ""}[sourceSpinner.getSelectedItemPosition()];
-            downloadImages();
-        });
+        loadButton.setOnClickListener(v -> searchRecords(false));
+        showAllButton.setOnClickListener(v -> searchRecords(true));
 
         objectSearch = findViewById(R.id.objectSearch);
         ObjectClasses.bind(objectSearch, findViewById(R.id.showAllObjects));
@@ -141,7 +129,7 @@ public class MainActivity extends AppCompatActivity {
                             long id) {
 
                         latestFirst = position == 0;
-                        displayPosts();
+                        if (!loadingRecords && hasSearched) displayPosts();
                     }
 
                     @Override
@@ -154,8 +142,32 @@ public class MainActivity extends AppCompatActivity {
         if (target != null) objectSearch.setText(target, false);
         String source = getIntent().getStringExtra("source_type");
         sourceSpinner.setSelection("cctv".equals(source) ? 0 : "phone".equals(source) ? 1 : 2);
-        loadButton.post(() -> loadButton.performClick());
+        textView.setText("물건을 검색하거나 전체 기록 보기를 눌러 주세요.");
     }
+    private void searchRecords(boolean showAll) {
+        if (!showAll && objectSearch.getText().toString().trim().isEmpty()) {
+            objectSearch.setError("찾을 물건을 선택해 주세요.");
+            return;
+        }
+        String target = showAll ? "" : ObjectClasses.read(objectSearch);
+        if (target == null) return;
+        pendingShowAll = showAll;
+        if (android.os.Build.VERSION.SDK_INT >= 37
+                && checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.ACCESS_LOCAL_NETWORK"}, 100);
+            return;
+        }
+        if (showAll) {
+            objectSearch.setText("", false);
+            objectSearch.setError(null);
+            sourceSpinner.setSelection(2);
+        }
+        selectedClass = target;
+        selectedSource = new String[]{"cctv", "phone", ""}[sourceSpinner.getSelectedItemPosition()];
+        downloadImages();
+    }
+
     private HttpURLConnection connect(String address)
             throws IOException {
 
@@ -173,8 +185,19 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void downloadImages() {
+        loadingRecords = true;
+        hasSearched = true;
+        showAllButton.setEnabled(false);
+        objectSearch.setEnabled(false);
+        sourceSpinner.setEnabled(false);
         loadButton.setEnabled(false);
-        textView.setText("발견 기록 검색 중...");
+        loadButton.setText("불러오는 중…");
+        historyLoading.setVisibility(View.VISIBLE);
+        recyclerView.setVisibility(View.GONE);
+        allPosts.clear();
+        recyclerView.setAdapter(null);
+        textView.setText("기록을 찾고 있어요. 잠시 기다려 주세요.");
+        textView.announceForAccessibility("발견 기록을 불러오는 중입니다.");
 
         executor.execute(() -> {
             List<PhotoPost> images = new ArrayList<>();
@@ -211,8 +234,13 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 JSONArray posts = new JSONArray(json.toString());
+                final int totalImages = selectedClass.isEmpty() ? posts.length() : Math.min(10, posts.length());
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed() && loadingRecords)
+                        textView.setText("사진 불러오는 중… 0 / " + totalImages);
+                });
 
-                for (int i = 0; i < posts.length(); i++) {
+                for (int i = 0; i < totalImages; i++) {
                     JSONObject post = posts.getJSONObject(i);
                     if (post.optString("source_type", "").isEmpty()) continue;
                     String imageUrl = post.optString("image", "");
@@ -257,6 +285,11 @@ public class MainActivity extends AppCompatActivity {
                                     post.optString("last_seen_at", ""),
                                     post.optJSONArray("objects")
                             ));
+                            final int loadedImages = images.size();
+                            runOnUiThread(() -> {
+                                if (!isFinishing() && !isDestroyed() && loadingRecords)
+                                    textView.setText("사진 불러오는 중… " + loadedImages + " / " + totalImages);
+                            });
                         }
                     } finally {
                         imageConnection.disconnect();
@@ -272,9 +305,9 @@ public class MainActivity extends AppCompatActivity {
 
                     allPosts.clear();
                     allPosts.addAll(images);
+                    finishLoadingRecords();
                     displayPosts();
-
-                    loadButton.setEnabled(true);
+                    textView.announceForAccessibility("발견 기록 " + images.size() + "개를 불러왔습니다.");
                 });
 
             } catch (Exception error) {
@@ -284,13 +317,24 @@ public class MainActivity extends AppCompatActivity {
                     }
 
                     textView.setText(
-                            "검색 실패: " + error.getMessage()
+                            "기록을 불러오지 못했어요. 다시 눌러 주세요.\n" + error.getMessage()
                     );
-                    loadButton.setEnabled(true);
+                    finishLoadingRecords();
                 });
                 android.util.Log.e("PhotoViewerNetwork", "Sync failed", error);
             }
         });
+    }
+
+    private void finishLoadingRecords() {
+        loadingRecords = false;
+        historyLoading.setVisibility(View.GONE);
+        recyclerView.setVisibility(View.VISIBLE);
+        loadButton.setText("기록 찾기");
+        loadButton.setEnabled(true);
+        showAllButton.setEnabled(true);
+        objectSearch.setEnabled(true);
+        sourceSpinner.setEnabled(true);
     }
 
     private void displayPosts() {
@@ -464,7 +508,7 @@ public class MainActivity extends AppCompatActivity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == 100) {
             if (grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                loadButton.performClick();
+                searchRecords(pendingShowAll);
             } else {
                 textView.setText("로컬 서버에 연결하려면 네트워크 접근을 허용해 주세요.");
             }

@@ -7,7 +7,7 @@
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginHorizontal="20dp" android:layout_marginTop="12dp" android:padding="16dp" android:background="@drawable/bg_ui_card">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="어떤 물건을 찾고 있나요?" android:textSize="17sp" android:textColor="@color/navy" android:textStyle="bold"/>
-        <AutoCompleteTextView android:id="@+id/objectSearch" android:layout_width="match_parent" android:layout_height="50dp" android:layout_marginTop="12dp" android:paddingHorizontal="13dp" android:background="@drawable/bg_ui_field" android:hint="물건 필터 · 비워두면 전체" android:textSize="13sp" android:textColor="@color/navy" android:textColorHint="@color/muted" android:inputType="text" android:singleLine="true" android:completionThreshold="0"/>
+        <AutoCompleteTextView android:id="@+id/objectSearch" android:layout_width="match_parent" android:layout_height="50dp" android:layout_marginTop="12dp" android:paddingHorizontal="13dp" android:background="@drawable/bg_ui_field" android:hint="찾을 물건 · 예: 병, 휴대폰" android:textSize="13sp" android:textColor="@color/navy" android:textColorHint="@color/muted" android:inputType="text" android:singleLine="true" android:completionThreshold="0"/>
         <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/showAllObjects" android:layout_width="wrap_content" android:layout_height="48dp" android:text="전체 80종 보기" android:textSize="12sp" android:textColor="@color/muted"/>
         <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#EDF1F6" android:layout_marginVertical="14dp"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="마지막으로 보였던 장면 찾기" android:textSize="12sp" android:textColor="@color/muted"/>
@@ -16,10 +16,12 @@
             <com.google.android.material.button.MaterialButton android:id="@+id/btn_load" android:layout_width="120dp" android:layout_height="48dp" android:layout_marginStart="10dp" android:text="기록 찾기" android:textSize="13sp" android:textColor="@color/navy" app:backgroundTint="@color/soft_blue" app:cornerRadius="12dp" android:insetTop="0dp" android:insetBottom="0dp"/>
         </LinearLayout>
     </LinearLayout>
+    <com.google.android.material.button.MaterialButton android:id="@+id/showAllRecords" android:layout_width="wrap_content" android:layout_height="48dp" android:layout_gravity="end" android:layout_marginEnd="20dp" android:text="전체 기록 보기" android:textSize="12sp" android:textColor="@color/navy" style="@style/Widget.MaterialComponents.Button.TextButton"/>
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="발견 기록" android:textSize="17sp" android:textStyle="bold" android:textColor="@color/navy" android:layout_marginHorizontal="22dp" android:layout_marginTop="20dp"/>
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="22dp" android:orientation="horizontal" android:gravity="center_vertical">
         <TextView android:id="@+id/textView" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="물건과 입력을 선택하고 기록을 찾아보세요." android:textSize="11sp" android:textColor="@color/muted" android:paddingVertical="8dp"/>
         <Spinner android:id="@+id/spinnerSort" android:layout_width="90dp" android:layout_height="48dp" android:contentDescription="기록 정렬"/>
     </LinearLayout>
+    <ProgressBar android:id="@+id/historyLoading" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginHorizontal="22dp" android:layout_marginBottom="10dp" android:indeterminate="true" android:indeterminateTint="@color/navy" android:visibility="gone" android:contentDescription="발견 기록을 불러오는 중"/>
     <androidx.recyclerview.widget.RecyclerView android:id="@+id/recyclerView" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:paddingHorizontal="14dp" android:paddingBottom="12dp" android:clipToPadding="false"/>
 </LinearLayout>

@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 
 from phone_server import PhoneServer
+from changedetection import ChangeDetection
 
 
 class FakeSocket:
@@ -91,6 +92,51 @@ class PhoneProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any(row.get('found') for row in socket.sent))
         recorder.return_value.send.assert_not_called()
 
+
+
+class ObjectHistoryTests(unittest.TestCase):
+    def test_moving_person_does_not_add_stationary_bottle_history(self):
+        recorder = ChangeDetection({0: 'bottle', 1: 'person'}, token='test-token')
+        recorder.send = Mock(side_effect=[{'id': 10}, {'id': 11}, {'id': 12}])
+        recorder.update_seen = Mock(return_value=True)
+        image = np.zeros((100, 100, 3), np.uint8)
+        bottle = [10, 10, 20, 30, .9, 0]
+        person = [40, 10, 50, 50, .9, 1]
+        moved_person = [70, 10, 80, 50, .9, 1]
+        moved_bottle = [30, 10, 40, 30, .9, 0]
+        with patch('changedetection.monotonic') as clock:
+            for now, detections in [
+                (0, [bottle, person]), (.3, [bottle, person]), (.6, [bottle, person]),
+                (3, [bottle, moved_person]), (3.3, [bottle, moved_person]),
+                (3.6, [bottle, moved_person]),
+            ]:
+                clock.return_value = now
+                recorder.add(detections, image)
+            self.assertEqual(set(recorder.send.call_args.args[1]), {'person'})
+            self.assertEqual(recorder.records['bottle']['id'], 10)
+            self.assertEqual(recorder.records['person']['id'], 11)
+            recorder.update_seen.assert_any_call(10, ['bottle'])
+            # A real bottle move must still produce a new bottle sighting.
+            for now in (6, 6.3, 6.6):
+                clock.return_value = now
+                recorder.add([moved_bottle, moved_person], image)
+            self.assertEqual(set(recorder.send.call_args.args[1]), {'bottle'})
+            self.assertEqual(recorder.records['bottle']['id'], 12)
+            self.assertEqual(recorder.records['person']['id'], 11)
+
+    def test_unconfirmed_class_is_not_prematurely_saved_with_ready_class(self):
+        recorder = ChangeDetection({0: 'bottle', 1: 'person'}, token='test-token')
+        recorder.send = Mock(return_value={'id': 10})
+        image = np.zeros((100, 100, 3), np.uint8)
+        bottle = [10, 10, 20, 30, .9, 0]
+        person = [40, 10, 50, 50, .9, 1]
+        with patch('changedetection.monotonic') as clock:
+            for now, detections in [(0, [bottle]), (.3, [bottle]), (.6, [bottle, person])]:
+                clock.return_value = now
+                recorder.add(detections, image)
+        self.assertEqual(set(recorder.send.call_args.args[1]), {'bottle'})
+        self.assertNotIn('person', recorder.records)
+        self.assertIn('person', recorder.pending)
 
 if __name__ == '__main__':
     unittest.main()

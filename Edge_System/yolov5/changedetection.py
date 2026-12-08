@@ -91,15 +91,14 @@ class ChangeDetection:
                     heartbeats.setdefault(record['id'], []).append(name)
 
         if ready:
-            # One JPEG for this frame, with all detected classes and their boxes.
-            for name in centers:
+            # Share one JPEG only among classes with a confirmed new location.
+            for name in ready:
                 self.last_request_at[name] = now
-            saved = self.send(image, boxes)
+            saved = self.send(image, {name: boxes[name] for name in ready})
             if saved is not None:
-                for name, positions in centers.items():
-                    self.records[name] = {'id': saved['id'], 'positions': positions, 'seen_at': now}
+                for name in ready:
+                    self.records[name] = {'id': saved['id'], 'positions': centers[name], 'seen_at': now}
                     self.pending.pop(name, None)
-                return
         for post_id, names in heartbeats.items():
             for name in names:
                 self.last_request_at[name] = now

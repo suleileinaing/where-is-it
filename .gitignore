@@ -3,6 +3,12 @@ local.properties
 .django-secret-key
 .env
 .env.*
+# Private grading credentials, never publish
+/.private-grading/
+*.pem
+*.key
+*.keystore
+*.jks
 
 # Python and Django
 .venv/
